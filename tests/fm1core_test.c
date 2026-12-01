@@ -211,7 +211,10 @@ int main(int argc, char **argv)
         clock_gettime(CLOCK_MONOTONIC, &t1);
         s = (double)(t1.tv_sec - t0.tv_sec) + 1e-9 * (double)(t1.tv_nsec - t0.tv_nsec);
         printf("      16 voices: 5 s of sound in %.2f s of this CPU (%.0f%% of one core)\n", s, 100.0 * s / 5.0);
-        CHECK(s < 5.0, "16 voices run faster than real time");
+        if (getenv("FM1CORE_TEST_NO_CPU") && *getenv("FM1CORE_TEST_NO_CPU"))
+            printf("      (the CPU check skipped: FM1CORE_TEST_NO_CPU, an emulated CPU)\n");
+        else
+            CHECK(s < 5.0, "16 voices run faster than real time");
     }
     core->shutdown();
     printf(fails ? "%d FAILED\n" : "all passed\n", fails);

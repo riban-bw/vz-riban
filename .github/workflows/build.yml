@@ -1,0 +1,174 @@
+# VZ-1: build the firmware on GitHub.
+#
+#   every push and pull request   the FM-1 package build/vz1.fwsc (JieLi toolchain + AC79 SDK, as Dinghy's workflow),
+#                                 the host tests, and the FM1VST core VZ-1.fm1core for x86-64 and arm64 (FM1Player on
+#                                 Zynthian: a Raspberry Pi 4 is arm64): all as workflow artifacts (Actions -> the run)
+#   a tag vX.Y (e.g. v0.1)        the same, built as release X.Y (identity FM-1_95Y), and a GitHub release with the
+#                                 packages, SHA256SUMS, build attestations (public repositories only: GitHub's
+#                                 attestations are not free for private ones) and the CHANGELOG.md section "## X.Y"
+#   by hand (Run workflow)        a test build without a release
+#
+# The JieLi toolchain comes from pkgman.jieliapp.com (tools/get_toolchain.sh, Linux x86-64 only), the AC79 SDK from
+# gitee.com (three of its files go into the package), FM1VST from github.com at the commit tools/build_fm1core.sh pins.
+name: build
+
+on:
+  push:
+    branches: ['**']
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  firmware:
+    name: FM-1 firmware (.fwsc)
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write          # the attestation's signing identity (tags)
+      attestations: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.x'
+
+      - name: Python packages
+        run: python3 -m pip install Pillow
+
+      - name: JieLi toolchain (pkgman.jieliapp.com)
+        run: sh tools/get_toolchain.sh
+
+      - name: Cache the JieLi AC79 SDK
+        id: sdk
+        uses: actions/cache@v4
+        with:
+          path: ~/fw-AC79_AIoT_SDK
+          key: ac79-sdk-AC79NN_SDK_V1.2.1_2023-12-13
+
+      - name: JieLi AC79 SDK (gitee.com)
+        if: steps.sdk.outputs.cache-hit != 'true'
+        run: |
+          for i in 1 2 3; do                     # (gitee.com drops a clone now and then: try again)
+            git clone --depth 1 --branch AC79NN_SDK_V1.2.1_2023-12-13 \
+                https://gitee.com/Jieli-Tech/fw-AC79_AIoT_SDK.git ~/fw-AC79_AIoT_SDK && break
+            rm -rf ~/fw-AC79_AIoT_SDK
+            sleep 20
+          done
+          test -f ~/fw-AC79_AIoT_SDK/cpu/wl82/tools/uboot.boot
+
+      - name: "Build (it fails on what would brick the FM-1: a 64-bit division, a ROM call, too much RAM)"
+        run: |
+          if [ "$GITHUB_REF_TYPE" = tag ]; then sh build.sh --release "${GITHUB_REF_NAME#v}"; fi
+          sh build.sh                            # (the dev build last: the tests read build/vz1.fwsc and build/vz1.bin)
+
+      - name: Host tests
+        run: sh tests/run_tests.sh
+
+      - name: Checksums
+        run: cd build && sha256sum vz1*.fwsc | tee SHA256SUMS-fwsc
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: vz1-fwsc
+          path: |
+            build/vz1*.fwsc
+            build/SHA256SUMS-fwsc
+          if-no-files-found: error
+
+      - name: Attest the package (tags, public repository)
+        if: github.ref_type == 'tag' && !github.event.repository.private
+        uses: actions/attest-build-provenance@v2
+        with:
+          subject-path: build/vz1-[0-9]*.fwsc
+
+  fm1core:
+    name: FM1VST core (${{ matrix.arch }})
+    strategy:
+      fail-fast: false
+      matrix:
+        # arm64 (a Raspberry Pi 4 with Zynthian): GitHub's arm64 runners in a public repository; in a private one (where
+        # they are not free) the same build on an x86-64 runner, emulated with QEMU (slower; the CPU check is skipped)
+        include: ${{ fromJSON(github.event.repository.private && '[{"arch":"x86_64","platform":"amd64","runner":"ubuntu-24.04","qemu":false},{"arch":"arm64","platform":"arm64","runner":"ubuntu-24.04","qemu":true}]' || '[{"arch":"x86_64","platform":"amd64","runner":"ubuntu-24.04","qemu":false},{"arch":"arm64","platform":"arm64","runner":"ubuntu-24.04-arm","qemu":false}]') }}
+    runs-on: ${{ matrix.runner }}
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: QEMU (arm64 on an x86-64 runner)
+        if: matrix.qemu
+        uses: docker/setup-qemu-action@v3
+        with:
+          platforms: arm64
+
+      # in Debian bookworm (glibc 2.36: the core runs on Zynthian's trixie and anything newer): build, test as a host
+      # loads it, package (VZ-1.fm1core keeps its name: FM1Player takes the core's id from it)
+      - name: Build, test and package VZ-1.fm1core
+        run: |
+          V=dev; [ "$GITHUB_REF_TYPE" = tag ] && V="${GITHUB_REF_NAME#v}"
+          N=VZ-1-fm1core-linux-${{ matrix.arch }}
+          [ "$GITHUB_REF_TYPE" = tag ] && N=VZ-1-$V-fm1core-linux-${{ matrix.arch }}
+          echo "PKG=build/$N.tar.gz" >> "$GITHUB_ENV"
+          docker run --rm --platform linux/${{ matrix.platform }} -v "$PWD:/w" -w /w \
+              -e VZ1_VERSION="$V" -e VZ1_REPO="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" -e N="$N" \
+              -e FM1CORE_TEST_NO_CPU=${{ matrix.qemu && '1' || '' }} -e HOST_UID="$(id -u)" \
+              debian:bookworm sh -c '
+                set -e
+                apt-get update -qq && apt-get install -y -qq git cmake build-essential python3 ca-certificates >/dev/null
+                git config --global --add safe.directory /w        # (the commit in the core'"'"'s source link)
+                sh tools/build_fm1core.sh
+                mkdir -p build/host
+                cc -O2 -Wall -Ibuild/fm1core/core-api -o build/host/fm1core_test tests/fm1core_test.c -ldl
+                build/host/fm1core_test build/VZ-1.fm1core assets/banks/VZ-riban-2.syx build/host
+                tar -czf "build/$N.tar.gz" -C build VZ-1.fm1core
+                chown -R "$HOST_UID" build'
+          file build/VZ-1.fm1core
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: VZ-1-fm1core-linux-${{ matrix.arch }}
+          path: ${{ env.PKG }}
+          if-no-files-found: error
+
+      - name: Attest the core (tags, public repository)
+        if: github.ref_type == 'tag' && !github.event.repository.private
+        uses: actions/attest-build-provenance@v2
+        with:
+          subject-path: build/VZ-1.fm1core
+
+  release:
+    name: Release (tags)
+    if: github.ref_type == 'tag'
+    needs: [firmware, fm1core]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+
+      - name: Files and notes
+        run: |
+          V="${GITHUB_REF_NAME#v}"
+          mkdir -p out
+          cp dist/vz1-"$V".fwsc dist/VZ-1-"$V"-fm1core-linux-*.tar.gz out/
+          (cd out && sha256sum * > SHA256SUMS)
+          cat out/SHA256SUMS
+          awk -v v="$V" '/^## /{p = ($2 == v); next} p' CHANGELOG.md > NOTES.md
+          test -s NOTES.md || echo "See [CHANGELOG.md](CHANGELOG.md)." > NOTES.md
+
+      - uses: softprops/action-gh-release@v2
+        with:
+          body_path: NOTES.md
+          files: out/*

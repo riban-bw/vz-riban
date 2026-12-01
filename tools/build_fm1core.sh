@@ -25,7 +25,7 @@ case "$ABI" in 5|6) ;; *) echo "FM1VST in $SRC has core ABI '$ABI': this needs 5
 [ -f "$SRC/core-glue/dinghy/dinghy_glue.h" ] || { echo "no Dinghy glue in $SRC/core-glue/dinghy"; exit 1; }
 
 rm -rf "$BLD"; mkdir -p "$BLD/shim/os"
-for d in core-glue core-api engine tests; do [ -e "$SRC/$d" ] && ln -s "$SRC/$d" "$BLD/$d"; done
+for d in core-glue core-api engine tests; do if [ -e "$SRC/$d" ]; then ln -s "$SRC/$d" "$BLD/$d"; fi; done
 cp -r "$SRC/cmake" "$BLD/cmake"
 printf '{ global: fm1core_get; local: *; };\n' > "$BLD/fm1core.map"
 cat > "$BLD/shim/os/lock.h" <<'EOT'
