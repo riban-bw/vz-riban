@@ -1,0 +1,35 @@
+# VZ-1 panel: MENU 1 DCA ENVELOPE (graphic), LINE (graphic), DETUNE, MENU 2, MENU 3, COMBINATION, MULTI, a bank by SysEx
+300 btn 6
+600 shot
+700 btn 4
+900 shot
+1000 enc 1 -9
+1200 shot
+1300 enc 1 2
+1400 btn 4
+1500 shot
+1600 enc 3 2
+1700 enc 2 5
+1800 shot
+1900 btn 2
+2100 shot
+2200 btn 7
+2400 shot
+2500 enc 1 1
+2700 shot
+2800 btn 3
+3000 shot
+3100 btn 3
+3300 btn 3
+3500 shot
+3600 btn 8
+3700 btn 3
+3800 btn 9
+3900 shot
+4000 btn 13
+4100 sysex assets/banks/VZ-riban-2.syx
+5500 enc 6 1
+5800 shot
+5900 midi 0x90 60 100
+6500 midi 0x80 60 0
+7000 end

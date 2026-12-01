@@ -1,0 +1,126 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-3.0-only
+"""Generate firmware/gen/vz_tables.h: the constant tables the VZ-1 engine reads (the chip has no FPU, so every
+curve is computed here and stored as integers).
+
+Everything marked CAL is a calibration of the real VZ-1 we could not measure; the values are best guesses from the
+owner's manual and are meant to be replaced by measurements of a real instrument (docs/VZ1-CALIBRATION.md)."""
+import math
+import sys
+from pathlib import Path
+
+FS = 44100
+WAVE_BITS = 11                          # 2048 points a cycle
+WN = 1 << WAVE_BITS
+out = []
+
+
+def arr(ctype, name, vals, per=12):
+    out.append(f"static const {ctype} {name}[{len(vals)}] = {{")
+    for i in range(0, len(vals), per):
+        out.append("    " + ", ".join(str(v) for v in vals[i:i + per]) + ",")
+    out.append("};")
+
+
+def q15(x):
+    return max(-32767, min(32767, int(round(x * 32767))))
+
+
+# ---- the waveforms: SINE and SAW1..SAW5. The VZ's saws are phase-distorted sines (iPD, from the CZ's PD): the
+# phase runs fast through the first part of the cycle and slow through the rest. The bigger the number, the sharper
+# the knee and the more upper harmonics (Micro Music 1/1990: "the higher the number, the more emphasis on the higher
+# harmonics"). CAL: the knee of each saw.
+KNEE = [0.5, 0.30, 0.20, 0.12, 0.07, 0.035]   # 0.5 = no distortion = SINE
+
+
+def pd_wave(d):
+    vals = []
+    for i in range(WN):
+        x = i / WN
+        if x < d:
+            p = 0.5 * x / d
+        else:
+            p = 0.5 + 0.5 * (x - d) / (1.0 - d)
+        vals.append(q15(math.sin(2 * math.pi * p)))
+    # remove any DC (the distorted sines are not quite symmetric)
+    dc = sum(vals) / len(vals)
+    return [max(-32767, min(32767, int(round(v - dc)))) for v in vals]
+
+
+waves = []
+for d in KNEE:
+    waves += pd_wave(d)
+out.append(f"#define VZ_WAVE_BITS {WAVE_BITS}")
+arr("int16_t", "VZ_WAVE", waves, 16)
+
+# ---- pitch: the phase increment of the top octave, in 1/64 semitone steps (768 a octave). Pitch is kept in
+# 1/4096 semitone (Q12) relative to A4; VZ_INC_TOP is for the octave starting at A9 (A4 + 60 semitones), lower
+# octaves shift right. A4 = 442 Hz on the VZ-1 (owner's manual, MENU 1-08), adjustable by MASTER TUNE.
+A4 = 442.0
+top = []
+for k in range(768):
+    f = A4 * 2 ** (5 + k / 768)
+    top.append(int(round(f * 2 ** 32 / FS)))
+arr("uint32_t", "VZ_INC_TOP", top, 8)
+
+# ---- the level curve: attenuation in units -> linear Q15. One unit is 1/8 of 6.02 dB (0.75 dB, CAL), so 16 units
+# are a quarter of the amplitude. VZ_EXP2 holds 2^(-i/256/8) for the fraction, i in 0..255 (the Q8 part of a unit
+# times 8 ... see vz_engine.h: att_to_lin).
+exp2 = [int(round(32767 * 2 ** (-(i / 256)))) for i in range(256)]
+arr("uint16_t", "VZ_EXP2", exp2, 16)
+
+# ---- envelope rates: internal rate 0..127 (the display's 0..99 x 1.28) -> level units (Q16) per 16-sample block.
+# CAL: a full sweep of 127 units takes ~40 s at rate 0 and ~1.5 ms at rate 127 (127 = "instant" as on the VZ).
+BLOCK = 16
+rates = []
+for r in range(128):
+    t = 40.0 * 2 ** (-r / 8.64)        # seconds for 127 units
+    blocks = max(1.0, t * FS / BLOCK)
+    rates.append(max(1, min(0x7FFFFFFF, int(round(127 * 65536 / blocks)))))
+arr("uint32_t", "VZ_RATE", rates, 8)
+
+# ---- LFO (vibrato, tremolo) rate 0..127 internal -> phase step per 16-sample block. CAL: 0.05 Hz .. 30 Hz.
+lfo = []
+for r in range(128):
+    hz = 0.05 * (30 / 0.05) ** (r / 127)
+    lfo.append(int(round(hz * BLOCK * 2 ** 32 / FS)))
+arr("uint32_t", "VZ_LFO_INC", lfo, 8)
+
+# ---- LFO delay 0..127 -> blocks until the LFO starts (fading in over the same time). CAL: 0 .. ~6 s.
+dly = []
+for r in range(128):
+    sec = 0 if r == 0 else 6.0 * (r / 127) ** 2
+    dly.append(int(round(sec * FS / BLOCK)))
+arr("uint32_t", "VZ_LFO_DELAY", dly, 8)
+
+# ---- the 8 velocity curves (MENU 1-06, 1-12, 1-17): velocity 0..127 -> 0..255. The manual draws them; the
+# drawings did not survive the scan we have. CAL: 1 linear, 2..4 ever more convex, 5..7 ever more concave, 8 an
+# S-curve. (Curve n in the menu is index n-1 here.)
+def curve(c, v):
+    x = v / 127
+    if c == 0:
+        y = x
+    elif c in (1, 2, 3):
+        y = 1 - (1 - x) ** (1 + c)             # convex: loud early
+    elif c in (4, 5, 6):
+        y = x ** (c - 2)                       # concave: loud late
+    else:
+        y = 0.5 - 0.5 * math.cos(math.pi * x)  # S
+    return int(round(255 * y))
+
+
+vc = [curve(c, v) for c in range(8) for v in range(128)]
+arr("uint8_t", "VZ_VELCURVE", vc, 16)
+
+# ---- MENU 1-02 HARMONIC: harmonic h (1..64) -> the detune in 1/64 semitone (h = 1: 0)
+harm = [int(round(12 * 64 * math.log2(h))) for h in range(1, 65)]
+arr("uint16_t", "VZ_HARM", harm, 16)
+
+# ---- LFO waveforms are computed in the engine; the sine for Noise 2 comes from VZ_WAVE.
+
+hdr = ["/* SPDX-License-Identifier: GPL-3.0-only */",
+       "/* Generated by tools/gen_vz_tables.py - do not edit. CAL values are estimates (docs/VZ1-CALIBRATION.md). */",
+       "#ifndef VZ_TABLES_H", "#define VZ_TABLES_H", "#include <stdint.h>", f"#define VZ_BLOCK {BLOCK}u"]
+dst = Path(sys.argv[1] if len(sys.argv) > 1 else "firmware/gen/vz_tables.h")
+dst.write_text("\n".join(hdr + out + ["#endif", ""]))
+print("tables ->", dst)
