@@ -47,7 +47,7 @@ for FM1Player, the Zynthian FM-1 instrument: [docs/FM1CORE.md](docs/FM1CORE.md).
 [docs/VOICES.md](docs/VOICES.md).
 
 **Edit voices on a computer:** [VZ Editor](https://github.com/riban-bw/vz-editor), a VZ-1 voice and operation editor
-in one web page, over MIDI SysEx.
+in one web page, over MIDI SysEx. [Open it online](https://riban-bw.github.io/vz-editor/) in Chrome, Edge or Opera.
 
 The device build needs the JieLi toolchain and the AC79 SDK (tag `AC79NN_SDK_V1.2.1_2023-12-13`) as
 [docs/DINGHY.md](docs/DINGHY.md) describes. If a build will not start, hold **OCT-** while switching on: the USB
