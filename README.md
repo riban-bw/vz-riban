@@ -42,6 +42,9 @@ python3 tools/fm1_install.py build/vz1.fwsc
 **On Zynthian (or in FM1VST):** `tools/build_fm1core.sh` builds `build/VZ-1.fm1core`, a core module (ABI 6)
 for FM1Player, the Zynthian FM-1 instrument: [docs/FM1CORE.md](docs/FM1CORE.md).
 
+**Edit voices on a computer:** [VZ Editor](https://github.com/riban-bw/vz-editor), a VZ-1 voice and operation editor
+in one web page, over MIDI SysEx.
+
 The device build needs the JieLi toolchain and the AC79 SDK (tag `AC79NN_SDK_V1.2.1_2023-12-13`) as
 [docs/DINGHY.md](docs/DINGHY.md) describes. If a build will not start, hold **OCT-** while switching on: the USB
 rescue, from which any firmware can be installed again. Installing firmware is at your own risk.
