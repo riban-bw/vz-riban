@@ -26,6 +26,7 @@ firmware/src/vz_store.h    memories and system settings in flash
 firmware/src/vz_sysex.h    Casio's System Exclusive
 tools/gen_vz_tables.py     waves, pitch, rates, curves -> firmware/gen/vz_tables.h
 tools/syx2bank.py          a VZ .syx dump -> a built-in bank (firmware/gen/vz_bank_*.h)
+tools/voices/              128 original voices -> assets/banks/VZ-riban-*.syx (docs/VOICES.md)
 fm1core/                   the VZ-1 as an FM1VST core (tools/build_fm1core.sh -> build/VZ-1.fm1core)
 ```
 
@@ -41,6 +42,9 @@ python3 tools/fm1_install.py build/vz1.fwsc
 
 **On Zynthian (or in FM1VST):** `tools/build_fm1core.sh` builds `build/VZ-1.fm1core`, a core module (ABI 6)
 for FM1Player, the Zynthian FM-1 instrument: [docs/FM1CORE.md](docs/FM1CORE.md).
+
+**New voices:** 128 original voices in 16 styled banks, free to share with the firmware:
+[docs/VOICES.md](docs/VOICES.md).
 
 **Edit voices on a computer:** [VZ Editor](https://github.com/riban-bw/vz-editor), a VZ-1 voice and operation editor
 in one web page, over MIDI SysEx.

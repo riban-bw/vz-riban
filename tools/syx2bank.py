@@ -7,7 +7,8 @@ into a C header the firmware builds in: firmware/gen/vz_bank_<name>.h.
 
 The dump is F0 44 03 00 7n 74 then, nibble by nibble (high nibble first), 64 voices of 336 bytes each followed by
 a 7-bit checksum byte (the sum of the 336 bytes plus the checksum is 0 mod 128), then 64 operations of 100 bytes
-each, the same way, then F7. Without a file, an initialized bank is written (every voice INIT, as the VZ-1's
+each, the same way, then F7. A memory of voices alone (its 70 00 message says so) has no operations: they are
+INIT. Without a file, an initialized bank is written (every voice INIT, as the VZ-1's
 MENU 1 initialize makes it)."""
 import sys
 from pathlib import Path
@@ -37,11 +38,15 @@ def parse(path):
         if len(m) < 6 or m[1] != 0x44 or m[2] != 0x03 or m[5] != 0x74:
             continue
         body = m[6:-1]
-        need = 64 * (2 * VOICE + 1) + 64 * (2 * OP + 1)
-        if len(body) < need:
+        vlen = 64 * (2 * VOICE + 1)
+        need = vlen + 64 * (2 * OP + 1)
+        only_voices = vlen <= len(body) < need        # a memory of voices alone (70 00 first): operations INIT
+        if len(body) < vlen:
             raise SystemExit(f"{path}: a bank message of {len(body)} bytes, {need} wanted (not a VZ-1/10M bank?)")
         pos, voices, ops, bad = 0, [], [], 0
-        for size, lst in ((VOICE, voices), (OP, ops)):
+        if only_voices:
+            ops = [init_op()] * 64
+        for size, lst in ((VOICE, voices),) + (() if only_voices else ((OP, ops),)):
             for _ in range(64):
                 data = denib(body[pos:pos + 2 * size])
                 if (sum(data) + body[pos + 2 * size]) & 0x7F:

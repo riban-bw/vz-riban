@@ -5,6 +5,17 @@ on the GitHub releases page, made by `.github/workflows/build.yml` from a tag `v
 below whose heading is the version. Identity: FM-1_95Y for release 0.Y. Dinghy's own history, which this is built on:
 [docs/DINGHY-CHANGELOG.md](docs/DINGHY-CHANGELOG.md).
 
+## Unreleased
+
+- 128 original voices in two memories, `assets/banks/VZ-riban-1.syx` and `-2.syx`: 16 banks of 8 (pianos,
+  organs, strings, brass, woodwinds, plucked, mallets, bells, bass, synth bass, leads, pads, ethereal, choir,
+  percussion, effects). GPL like the rest; made and checked by `tools/voices/` (docs/VOICES.md).
+- Tremolo was about 6 times too shallow: at depth 99 and AMP SENS 7 it now dips about 18 dB, as intended, not 2.8.
+- A module's phase now runs on while it is silent, as the VZ's counters do. Before, a modulator and its carrier
+  that became audible at different times kept the phase offset between them, so the same voice could sound different
+  from one note to the next, and a module's level did not scale its output exactly.
+- `tools/syx2bank.py` takes a memory of voices alone (its operations become INIT).
+
 ## 0.1
 
 The first release: the Casio VZ-1 / VZ-10M on the M-VAVE FM-1.

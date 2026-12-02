@@ -15,6 +15,7 @@ the code. A recording of a real VZ-1 settles any of them.
 | Envelope times | rate 0: 40 s for the whole range; ×2 every 8.64 steps; 99: ~1.5 ms | `VZ_RATE` |
 | Phase modulation depth | a full-scale modulator moves the carrier ±2 cycles | `VZ_PM_SHIFT` |
 | LFO rates and delays | 0.05..30 Hz; delay 0..6 s | `VZ_LFO_INC`, `VZ_LFO_DELAY` |
+| Tremolo depth | depth 99 with AMP SENS 7: about −18 dB at the dips (AMP SENS scales it) | `vz_voice_block` |
 | The 8 velocity curves | 1 linear, 2-4 convex, 5-7 concave, 8 an S | `curve()` in the generator |
 | DCO depth NARROW | a bit more than ±1 octave at depth 63 (WIDE: 100 cents a step, ±5 octaves) | `vz_engine.h` |
 | Portamento times | TIME 99 ≈ 1 s for any interval | `fx_porta_rate` |
