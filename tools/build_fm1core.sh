@@ -1,6 +1,6 @@
 #!/bin/sh
 # SPDX-License-Identifier: GPL-3.0-only
-# Build the VZ-1 as an FM1VST core module, build/VZ-1.fm1core (core ABI 6; hosts that load ABI 5..6 take it): for
+# Build VZ-riban as an FM1VST core module, build/VZ-riban.fm1core (core ABI 6; hosts that load ABI 5..6 take it): for
 # FM1VST and for FM1Player, the Zynthian LV2 instrument (copy it into FM1Player's cores/ and rebuild its bundle, or
 # into an installed fm1player.lv2/cores/ ... see docs/FM1CORE.md).
 #
@@ -60,6 +60,6 @@ include(${VZ1_SRC}/fm1core/core_vz1.cmake)
 EOT
 cmake -S "$BLD" -B "$BLD/b" -DCMAKE_BUILD_TYPE=Release -DVZ1_SRC="$HERE" -DVZ1_VERSION="${VZ1_VERSION:-0.1}" \
       -DVZ1_REPO="${VZ1_REPO:-vz-1}" "-DCMAKE_C_FLAGS=-I$BLD/shim -D_DEFAULT_SOURCE" "-DCMAKE_CXX_FLAGS=-I$BLD/shim" >/dev/null
-cmake --build "$BLD/b" --target VZ-1_core -j"$(nproc)"
-cp "$BLD/b/cores/VZ-1.fm1core" "$HERE/build/VZ-1.fm1core"
-echo "core (ABI $ABI) -> $HERE/build/VZ-1.fm1core"
+cmake --build "$BLD/b" --target VZ-riban_core -j"$(nproc)"
+cp "$BLD/b/cores/VZ-riban.fm1core" "$HERE/build/VZ-riban.fm1core"
+echo "core (ABI $ABI) -> $HERE/build/VZ-riban.fm1core"

@@ -1,6 +1,6 @@
 # Licensing
 
-This VZ-1 firmware, like the Dinghy it is built on, is free software under the GNU General Public License, version 3 only (`GPL-3.0-only`, full text in
+VZ-riban, like the Dinghy it is built on, is free software under the GNU General Public License, version 3 only (`GPL-3.0-only`, full text in
 `LICENSE`). You may use, study, change and share it. If you give someone a firmware built from it, give them its
 complete source under the same licence too.
 
@@ -15,7 +15,7 @@ complete source under the same licence too.
 | From OberVave: the storage (blobs, slots), `LCD_IDLE`, the SMK-37 wiring of `platform.c`, `store.h`, the pad event queue in `smk_input.h`, `tests/smk_flash_test.c`, `tests/run_tests.sh`, the CI workflow | Copyright (C) 2026 zvenson |
 | From OberVave (0.6): `firmware/src/kit_clock.h` (the MIDI clock lock), `kit_midi.h`, `kit_backup.h`, `kit_link.h`, `kit_mirror.h` and the mirror hooks in `lcd.c`, `MIDI_RT_HOOK` in `usb.c` and `midi_uart.c`; `tests/clock_sync_test.py`, `tests/backup_test.c` | Copyright (C) 2026 zvenson; the backup asked for by dmochen (zvenson/obervave#15) |
 | The app `firmware/src/dinghy.c` (kept as `dinghy_ref.c`), the wiring `platform.c`, the host mode `tests/`, the docs | zvenson |
-| The VZ-1: `fm1core/` (built with FM1VST's core glue, GPL-3.0-only, fetched at build time), `tools/build_fm1core.sh`, `tests/fm1core_test.c`, `firmware/src/vz1.c`, `vz_engine.h`, `vz_ui.h`, `vz_store.h`, `vz_sysex.h`, `tools/gen_vz_tables.py`, `tools/syx2bank.py`, `tools/voices/`, `assets/banks/VZ-riban-*.syx`, `tests/vz_*`, `tests/scripts/vz1.txt`, `docs/PANEL.md`, `docs/VZ1-*.md`; the SysEx hooks in `usb.c` and `midi_uart.c` | the VZ-1 firmware's authors |
+| VZ-riban: `fm1core/` (built with FM1VST's core glue, GPL-3.0-only, fetched at build time), `tools/build_fm1core.sh`, `tests/fm1core_test.c`, `firmware/src/vz1.c`, `vz_engine.h`, `vz_ui.h`, `vz_store.h`, `vz_sysex.h`, `tools/gen_vz_tables.py`, `tools/syx2bank.py`, `tools/voices/`, `assets/banks/VZ-riban-*.syx`, `tests/vz_*`, `tests/scripts/vz1.txt`, `docs/PANEL.md`, `docs/VZ1-*.md`; the SysEx hooks in `usb.c` and `midi_uart.c` | the VZ-1 firmware's authors |
 
 ## Third-party material
 

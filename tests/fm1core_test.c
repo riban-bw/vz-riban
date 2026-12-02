@@ -1,9 +1,9 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
-/* build/VZ-1.fm1core loaded as FM1VST / FM1Player load a core (core-api/fm1core.h): its descriptor, the device clock
+/* build/VZ-riban.fm1core loaded as FM1VST / FM1Player load a core (core-api/fm1core.h): its descriptor, the device clock
  * (tick, frame / idle, audio in 128-frame blocks), MIDI in and out, the panel, a VZ memory dump by SysEx, the flash
  * image kept across a power cycle.
  *   cc -O2 -Wall -I<FM1VST>/core-api -o build/host/fm1core_test tests/fm1core_test.c -ldl
- *   build/host/fm1core_test build/VZ-1.fm1core assets/banks/VZ-riban-2.syx build/host
+ *   build/host/fm1core_test build/VZ-riban.fm1core assets/banks/VZ-riban-2.syx build/host
  * -> OUT/fm1core.wav, OUT/fm1core-<ms>.ppm; exit 1 on a failed check */
 #define _GNU_SOURCE
 #include <stdio.h>
@@ -107,7 +107,7 @@ int main(int argc, char **argv)
     char b[160], copy[512];
     uint32_t pq, pn;
     static uint8_t img[0x100000], want[336];
-    const char *path = argc > 1 ? argv[1] : "build/VZ-1.fm1core", *syx = argc > 2 ? argv[2] : "assets/banks/VZ-riban-2.syx";
+    const char *path = argc > 1 ? argv[1] : "build/VZ-riban.fm1core", *syx = argc > 2 ? argv[2] : "assets/banks/VZ-riban-2.syx";
     out = argc > 3 ? argv[3] : "build/host";
 
     snprintf(copy, sizeof copy, "%s/fm1core-a.so", out);
@@ -117,7 +117,7 @@ int main(int argc, char **argv)
     CHECK(core->abi_version >= FM1CORE_ABI_MIN && core->abi_version <= FM1CORE_ABI, "ABI %u", core->abi_version);
     printf("      id %s, name %s, version %s, family %s, licence %s\n      source %s\n", core->id, core->name,
            core->version, core->family, core->license, core->source_url);
-    CHECK(!strcmp(core->id, "VZ-1") && !strcmp(core->button_names[FM1P_B_SAVE], "WRITE"), "id VZ-1, SAVE labelled WRITE");
+    CHECK(!strcmp(core->id, "VZ-riban") && !strcmp(core->button_names[FM1P_B_SAVE], "WRITE"), "id VZ-riban, SAVE labelled WRITE");
     CHECK(fm1core_credits(core) != NULL, "credits (ABI 6)");
 
     core->flash_stage(NULL, 0);                 /* a new unit: an erased flash */

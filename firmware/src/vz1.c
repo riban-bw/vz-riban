@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
-/* VZ-1 for the M-VAVE FM-1: Casio's VZ-1 / VZ-10M iPD synthesizer, its sound source, its memories and data format,
+/* VZ-riban for the M-VAVE FM-1: a synthesizer compatible with Casio's VZ-1 / VZ-10M: the iPD sound source, its memories and data format,
  * its modes and menus, its MIDI. Built on Dinghy's platform (Felucca, SLOOP): see LICENSING.md.
  *
  *   vz_engine.h   the iPD sound source (8 modules, 4 lines, envelopes, key follow, velocity, LFOs)
@@ -18,7 +18,7 @@
  *
  * Integers only, no 64-bit division (the chip has no FPU and no libgcc): docs/RULES.md. */
 #include <stdint.h>
-#define APP_NAME "VZ-1"
+#define APP_NAME "VZ-riban"
 #define CV_MAX (240u * 168u)                    /* the LCD area in one canvas */
 static void app_idle(void);
 static void sx_hook(uint32_t b, uint32_t src);

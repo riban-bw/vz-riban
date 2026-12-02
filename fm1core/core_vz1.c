@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
-/* The VZ-1 core: this firmware (firmware/src/vz1.c) as an FM1VST core module (core-api/fm1core.h, ABI 6), for
+/* The VZ-riban core: this firmware (firmware/src/vz1.c) as an FM1VST core module (core-api/fm1core.h, ABI 6), for
  * FM1VST and FM1Player (the Zynthian LV2 instrument). Built with FM1VST's Dinghy family glue
  * (core-glue/dinghy/dinghy_pre.h, dinghy_glue.h) on Dinghy's own fake FM-1, tests/host.c, in its DINGHY_CORE mode
  * (no script, no main: the glue runs app_main as a coroutine, one pass a device millisecond, and renders app_audio's

@@ -1,8 +1,8 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
-/* The VZ-1 core's descriptor: the Dinghy family's (dinghy_desc.h), with two changes made before the host first asks
+/* The VZ-riban core's descriptor: the Dinghy family's (dinghy_desc.h), with two changes made before the host first asks
  * for it: the buttons carry the VZ-1 names they stand for (docs/PANEL.md), and midi_in passes SysEx to the firmware's
  * own byte stream (core_vz1.c fm1core_vz_sysex_in: the VZ-1's dumps are longer than the glue's frames). */
-#define FM1CORE_DG_NAME "VZ-1"
+#define FM1CORE_DG_NAME "VZ-riban"
 #ifndef VZ1_REPO
 #define VZ1_REPO "vz-1"                        /* (tools/build_fm1core.sh: VZ1_REPO, the repository it is published at) */
 #endif

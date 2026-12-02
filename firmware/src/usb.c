@@ -680,7 +680,7 @@ static void sysex_byte(uint8_t b)
     if (b >= 0xF8u)
         return;                                        /* realtime may occur anywhere in SysEx */
 #ifdef SYSEX_HOOK
-    SYSEX_HOOK(b, 1u);                                 /* the app's own SysEx, byte by byte (VZ-1: vz_sysex.h) */
+    SYSEX_HOOK(b, 1u);                                 /* the app's own SysEx, byte by byte (VZ-riban: vz_sysex.h) */
 #endif
     if ((b & 0x80u) && b != 0xF0u && b != 0xF7u) {
         usb.sx_on = 0;

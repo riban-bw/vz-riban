@@ -1,6 +1,6 @@
-# The VZ-1 as an FM1VST core (FM1Player on Zynthian)
+# VZ-riban as an FM1VST core (FM1Player on Zynthian)
 
-`tools/build_fm1core.sh` builds `build/VZ-1.fm1core`: this firmware as a loadable core module for
+`tools/build_fm1core.sh` builds `build/VZ-riban.fm1core`: this firmware as a loadable core module for
 [FM1VST](https://github.com/Quixotic7/FM1VST) hosts, core ABI 6 (hosts that load ABI 5..6 take it), such as
 FM1Player, the Zynthian LV2 instrument. It is the same `firmware/src/vz1.c`: the same sound, panel, menus, MIDI and
 SysEx as on the FM-1.
@@ -19,13 +19,13 @@ FM1Player looks for cores in `$FM1_CORES`, then `<bundle>/cores`, then `~/.fm1pl
 rebuilds its firmware list and presets from what it finds. So copying the file in is enough, with no rebuild:
 
 ```sh
-scp build/VZ-1.fm1core root@zynthian.local:/zynthian/zynthian-plugins/lv2/fm1player.lv2/cores/
+scp build/VZ-riban.fm1core root@zynthian.local:/zynthian/zynthian-plugins/lv2/fm1player.lv2/cores/
 ```
 
-Then add FM1Player to a chain again (or restart the Zynthian UI) and pick **VZ-1** as the Firmware. To have it in every
+Then add FM1Player to a chain again (or restart the Zynthian UI) and pick **VZ-riban** as the Firmware. To have it in every
 bundle you build, put it in the FM1Player source's `cores/` before `make bundle` instead.
 
-The core's id is `VZ-1`: its file name, and FM1Player's folder for its flash (`~/.fm1player/VZ-1/flash.bin`).
+The core's id is `VZ-riban`: its file name, and FM1Player's folder for its flash (`~/.fm1player/VZ-riban/flash.bin`).
 
 ### Its presets ("Step 00" .. "Step 15")
 
@@ -44,7 +44,7 @@ patch's or area's voice instead.
 `tests/host.c`, in its `DINGHY_CORE` mode. Differences from the glue's other Dinghy cores:
 
 * **Flash:** the settings and the INTERNAL and CARD memories go into the core's flash image in the device's own
-  format and at its offsets. The host keeps that image (FM1Player: `~/.fm1player/VZ-1/flash.bin`).
+  format and at its offsets. The host keeps that image (FM1Player: `~/.fm1player/VZ-riban/flash.bin`).
 * **SysEx:** VZ dumps are longer than the glue's 640-byte frames, so SysEx streams straight into the firmware's
   receive buffer, as on the device. A whole memory (56 KB, MENU 3-02 LOAD by MIDI) is accepted. Dumps going out are
   sent in parts as the host takes them.

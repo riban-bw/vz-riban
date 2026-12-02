@@ -1,4 +1,4 @@
-# VZ-1 panel: MENU 1 DCA ENVELOPE (graphic), LINE (graphic), DETUNE, MENU 2, MENU 3, COMBINATION, MULTI, a bank by SysEx
+# VZ-riban panel: MENU 1 DCA ENVELOPE (graphic), LINE (graphic), DETUNE, MENU 2, MENU 3, COMBINATION, MULTI, a bank by SysEx
 300 btn 6
 600 shot
 700 btn 4

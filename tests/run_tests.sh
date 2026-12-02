@@ -16,24 +16,24 @@ CC="${CC:-cc} -O1 -Wall -Wno-unused-function"
 fail=0
 run() { echo "== $1"; shift; "$@" || fail=1; }
 
-# the VZ-1 (no device build needed)
+# VZ-riban (no device build needed)
 VZ="$CC -Ifirmware/src -Ifirmware/gen"
 $VZ -o "$OUT/vz_unit_test" tests/vz_unit_test.c
-run "VZ-1 engine: pitch (A4 = 442), fixed pitch, envelopes, lines, EXT PHASE, module depth" "$OUT/vz_unit_test"
+run "VZ-riban engine: pitch (A4 = 442), fixed pitch, envelopes, lines, EXT PHASE, module depth" "$OUT/vz_unit_test"
 mkdir -p "$OUT/wav"
 $VZ -o "$OUT/vz_render_test" tests/vz_render_test.c
-run "VZ-1 presets: all 64 render (build/host/wav)" "$OUT/vz_render_test" 0 64 "$OUT/wav"
-run "VZ-1 panel: MENU 1/2/3, graphic display, modes, WRITE, a bank by SysEx" sh tests/run_host.sh tests/scripts/vz1.txt
-if [ -f build/VZ-1.fm1core ]; then           # (tools/build_fm1core.sh; its FM1VST checkout gives fm1core.h)
+run "VZ-riban presets: all 64 render (build/host/wav)" "$OUT/vz_render_test" 0 64 "$OUT/wav"
+run "VZ-riban panel: MENU 1/2/3, graphic display, modes, WRITE, a bank by SysEx" sh tests/run_host.sh tests/scripts/vz1.txt
+if [ -f build/VZ-riban.fm1core ]; then      # (tools/build_fm1core.sh; its FM1VST checkout gives fm1core.h)
     API=$(ls -d build/fm1core/core-api 2>/dev/null || true)
     if [ -n "$API" ] && $CC -I"$API" -o "$OUT/fm1core_test" tests/fm1core_test.c -ldl; then
-        run "VZ-1 FM1VST core: descriptor, MIDI, panel, SysEx memory, flash across a power cycle, 16 voices" \
-            "$OUT/fm1core_test" build/VZ-1.fm1core assets/banks/VZ-riban-2.syx "$OUT"
+        run "VZ-riban FM1VST core: descriptor, MIDI, panel, SysEx memory, flash across a power cycle, 16 voices" \
+            "$OUT/fm1core_test" build/VZ-riban.fm1core assets/banks/VZ-riban-2.syx "$OUT"
     fi
 fi
 [ "${VZ_ONLY:-0}" = 1 ] && exit $fail
 
-[ -f build/vz1.fwsc ] || { echo "run ./build.sh first"; exit 1; }
+[ -f build/vz-riban.fwsc ] || { echo "run ./build.sh first"; exit 1; }
 
 run "FM-1 app on the host: the default script plays, screens and sound" sh tests/run_host.sh
 run "SMK-37 app on the host: the default script" env BOARD=smk37 sh tests/run_host.sh
@@ -49,13 +49,13 @@ $CC -o "$OUT/smk_wheel_test" tests/smk_wheel_test.c
 run "SMK-37 pitch wheel: the bend is back to 0 at rest, however slowly the wheel was moved" "$OUT/smk_wheel_test"
 
 $CC -o "$OUT/ota_test" tests/ota_test.c
-run "M-UPGRADE entry (FM-1)" "$OUT/ota_test" build/vz1.fwsc
+run "M-UPGRADE entry (FM-1)" "$OUT/ota_test" build/vz-riban.fwsc
 head -c 60000 build/vz1.bin > "$OUT/old_app.bin"
 python3 tools/fm1pkg_make.py "$OUT/old_app.bin" build/loader/ota.bin "$OUT/old.fwsc" >/dev/null
 $CC -o "$OUT/ldr_screen_test" tests/ldr_screen_test.c
 run "update loader's screen (from Skiff): UPDATE MODE, WRITING and its bar, UPDATE FAILED" "$OUT/ldr_screen_test" "$OUT"
 $CC -o "$OUT/ldr_test" tests/ldr_test.c
-run "update loader (FM-1): other app -> this build" "$OUT/ldr_test" "$OUT/old.fwsc" build/vz1.fwsc
+run "update loader (FM-1): other app -> this build" "$OUT/ldr_test" "$OUT/old.fwsc" build/vz-riban.fwsc
 
 # SMK-37: the OTA staging and the loader windows on SMK-layout packages (made here from the FM-1 binaries: only the
 # layout and the protocol are under test), then the real SMK packages
@@ -73,10 +73,10 @@ $CC -DBOARD_SMK37=1 -o "$OUT/ldr_test_smk" tests/ldr_test.c
 run "update loader, SMK-37: app area 0x4000-0x9CFFF, protected ranges untouched" "$OUT/ldr_test_smk" "$OUT/smk_old.fwsc" "$OUT/smk_new.fwsc"
 found=0
 for m in ":SMK-37 Pro_99" "-elite:SMK-37 Elite_99" "-mke:MKE-P37_99"; do
-    for f in build/vz1*-smk37${m%%:*}.fwsc; do
+    for f in build/vz-riban*-smk37${m%%:*}.fwsc; do
         [ -f "$f" ] || continue
         found=1
-        v=$(echo "$f" | sed -n 's/.*vz1-[0-9]\.\([0-9]\).*/\1/p'); v=${v:-0}
+        v=$(echo "$f" | sed -n 's/.*vz-riban-[0-9]\.\([0-9]\).*/\1/p'); v=${v:-0}
         run "SMK-37 package $f: layout, identity ${m#*:}$v, the loader marker" python3 tests/smk_pkg_test.py "$f" "${m#*:}$v"
     done
 done

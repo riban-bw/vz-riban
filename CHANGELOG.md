@@ -1,12 +1,14 @@
 # Changelog
 
-Every VZ-1 release. The FM-1 packages (`.fwsc`) and the FM1VST / FM1Player cores (`VZ-1.fm1core`, x86-64 and arm64) are
+Every VZ-riban release. The FM-1 packages (`.fwsc`) and the FM1VST / FM1Player cores (`VZ-riban.fm1core`, x86-64 and arm64) are
 on the GitHub releases page, made by `.github/workflows/build.yml` from a tag `vX.Y`. The release notes are the section
 below whose heading is the version. Identity: FM-1_95Y for release 0.Y. Dinghy's own history, which this is built on:
 [docs/DINGHY-CHANGELOG.md](docs/DINGHY-CHANGELOG.md).
 
 ## Unreleased
 
+- Renamed VZ-riban (it was VZ-1): the packages `vz-riban*.fwsc`, the core `VZ-riban.fm1core` (core id
+  `VZ-riban`, so FM1Player keeps its flash in `~/.fm1player/VZ-riban/`), and the name on the screens.
 - 128 original voices in two memories, `assets/banks/VZ-riban-1.syx` and `-2.syx`: 16 banks of 8 (pianos,
   organs, strings, brass, woodwinds, plucked, mallets, bells, bass, synth bass, leads, pads, ethereal, choir,
   percussion, effects). GPL like the rest; made and checked by `tools/voices/` (docs/VOICES.md).
@@ -20,7 +22,7 @@ below whose heading is the version. Identity: FM-1_95Y for release 0.Y. Dinghy's
 
 ## 0.1
 
-The first release: the Casio VZ-1 / VZ-10M on the M-VAVE FM-1.
+The first release: a Casio VZ-1 / VZ-10M compatible synthesizer on the M-VAVE FM-1.
 
 - iPD synthesis: 8 modules in 4 lines (MIX, RING, PHASE, EXT PHASE), SINE, SAW1..5, NOISE1/2, 16 voices.
 - The PRESET, INTERNAL and CARD memories, NORMAL, COMBINATION, OPERATION MEMORY and MULTI CHANNEL modes, MENU 1, 2

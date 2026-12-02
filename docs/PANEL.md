@@ -1,4 +1,4 @@
-# The VZ-1 on the FM-1: the panel
+# VZ-riban on the FM-1: the panel
 
 The firmware is the VZ-1 (the VZ-10M is the same without the keyboard): 16 voices of iPD, 8 modules in 4 lines,
 the PRESET, INTERNAL and CARD memories of 64 voices and 64 operations each, the 4 modes, MENU 1, 2 and 3 with
