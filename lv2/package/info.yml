@@ -1,0 +1,14 @@
+title: "VZ-riban"
+icon: "Art/zui_control_widget_vz_riban.png"
+author: "riban"
+license: "GPL-3.0-only"
+source_url: "https://github.com/riban-bw/VZ-riban.git"
+size: "916 KB"
+content: "zynthian-plugins/lv2/vz_riban.lv2"
+description: "A Casio VZ-1 / VZ-10M compatible iPD (interactive Phase Distortion) synthesizer: the VZ-riban
+firmware's engine as an LV2 instrument, 16 notes.<br/>
+<br/>
+8 modules in 4 lines (MIX, PHASE, RING, EXT PHASE), SINE, SAW1..5 and NOISE waves, vibrato and tremolo, with the
+128 VZ-riban voices as presets in 16 banks. The widget shows the voice's lines and modules, lit as they sound.
+Edit the envelopes and the rest of a voice with VZ Editor (riban-bw.github.io/vz-editor) over MIDI SysEx.
+"

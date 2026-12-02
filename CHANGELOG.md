@@ -1,6 +1,7 @@
 # Changelog
 
-Every VZ-riban release. The FM-1 packages (`.fwsc`) and the FM1VST / FM1Player cores (`VZ-riban.fm1core`, x86-64 and arm64) are
+Every VZ-riban release. The FM-1 packages (`.fwsc`), the FM1VST / FM1Player cores (`VZ-riban.fm1core`, x86-64 and arm64) and,
+from 0.2, the LV2 plugin (`vz_riban-lv2-<arch>.tar.gz`) are
 on the GitHub releases page, made by `.github/workflows/build.yml` from a tag `vX.Y`. The release notes are the section
 below whose heading is the version. Identity: FM-1_95Y for release 0.Y. Dinghy's own history, which this is built on:
 [docs/DINGHY-CHANGELOG.md](docs/DINGHY-CHANGELOG.md).
@@ -19,6 +20,10 @@ below whose heading is the version. Identity: FM-1_95Y for release 0.Y. Dinghy's
   that became audible at different times kept the phase offset between them, so the same voice could sound different
   from one note to the next, and a module's level did not scale its output exactly.
 - `tools/syx2bank.py` takes a memory of voices alone (its operations become INIT).
+- VZ-riban as an LV2 instrument (`lv2/`, an optional build with DPF, which it fetches): the firmware's engine with
+  51 controls, the whole voice kept as state, the 128 voices as presets in 16 banks, VZ-1 voice dumps by SysEx, a
+  native GUI and a zynthian widget. Built and tested by CI for x86-64 and arm64 (`vz_riban-lv2-<arch>.tar.gz` in
+  the releases and a rolling `latest` prerelease).
 
 ## 0.1
 

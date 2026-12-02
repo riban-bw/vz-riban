@@ -7,9 +7,14 @@
 #                                 packages, SHA256SUMS, build attestations (public repositories only: GitHub's
 #                                 attestations are not free for private ones) and the CHANGELOG.md section "## X.Y"
 #   by hand (Run workflow)        a test build without a release
+#   LV2 (lv2/, every push)        the VZ-riban LV2 plugin for x86-64 and arm64 (zynthian), in Debian trixie (zynthian
+#                                 OS), with its offline tests: vz_riban-lv2-<arch>.tar.gz; attached to the vX.Y
+#                                 release, and to a rolling "latest" prerelease from the default branch (the zynthian
+#                                 package installs that until it names a release)
 #
 # The JieLi toolchain comes from pkgman.jieliapp.com (tools/get_toolchain.sh, Linux x86-64 only), the AC79 SDK from
-# gitee.com (three of its files go into the package), FM1VST from github.com at the commit tools/build_fm1core.sh pins.
+# gitee.com (three of its files go into the package), FM1VST from github.com at the commit tools/build_fm1core.sh pins,
+# DPF (the LV2 plugin) from github.com at the commit lv2/Makefile pins.
 name: build
 
 on:
@@ -143,10 +148,73 @@ jobs:
         with:
           subject-path: build/VZ-riban.fm1core
 
+  lv2:
+    name: LV2 plugin (${{ matrix.arch }})
+    strategy:
+      fail-fast: false
+      matrix:
+        # as fm1core: native arm64 runners in a public repository, QEMU on x86-64 in a private one
+        include: ${{ fromJSON(github.event.repository.private && '[{"arch":"x86_64","platform":"amd64","runner":"ubuntu-24.04","qemu":false},{"arch":"arm64","platform":"arm64","runner":"ubuntu-24.04","qemu":true}]' || '[{"arch":"x86_64","platform":"amd64","runner":"ubuntu-24.04","qemu":false},{"arch":"arm64","platform":"arm64","runner":"ubuntu-24.04-arm","qemu":false}]') }}
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: QEMU (arm64 on an x86-64 runner)
+        if: matrix.qemu
+        uses: docker/setup-qemu-action@v3
+        with:
+          platforms: arm64
+
+      # native builds only: DPF writes the TTL by running the plugin
+      - name: Build, test and package the bundle
+        run: |
+          docker run --rm --platform linux/${{ matrix.platform }} -v "$PWD:/w" -w /w -e HOST_UID="$(id -u)" \
+              debian:trixie sh -c '
+                set -e
+                apt-get update -qq
+                apt-get install -y -qq --no-install-recommends build-essential pkg-config git ca-certificates python3 \
+                    libcairo2-dev libx11-dev libxext-dev libxrandr-dev libxcursor-dev libgl-dev liblilv-dev lv2-dev >/dev/null
+                make -C lv2 -j"$(nproc)"
+                for f in manifest.ttl presets.ttl vz_riban_dsp.ttl vz_riban_dsp.so vz_riban_ui.so zynthian_widget_vz_riban.py; do
+                  test -s lv2/bin/vz_riban.lv2/$f || { echo "missing $f"; exit 1; }
+                done
+                grep -q "zyngui:widget" lv2/bin/vz_riban.lv2/manifest.ttl
+                sh lv2/tests/run.sh
+                tar -C lv2/bin -czf lv2/vz_riban-lv2-${{ matrix.arch }}.tar.gz vz_riban.lv2
+                chown -R "$HOST_UID" lv2'
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: vz_riban-lv2-${{ matrix.arch }}
+          path: lv2/vz_riban-lv2-${{ matrix.arch }}.tar.gz
+          if-no-files-found: error
+
+  lv2-latest:
+    name: LV2 latest build (default branch)
+    if: github.event_name == 'push' && github.ref_type == 'branch' && github.ref_name == github.event.repository.default_branch
+    needs: lv2
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: vz_riban-lv2-*
+          merge-multiple: true
+      - name: The rolling "latest" prerelease
+        run: |
+          gh release delete latest --yes --cleanup-tag 2>/dev/null || true
+          gh release create latest --prerelease --target "$GITHUB_SHA" --title "Latest LV2 build" \
+            --notes "The VZ-riban LV2 plugin, last build of ${GITHUB_SHA::7} ($(date -u +%F)). Unpack into the LV2 path, e.g. on zynthian: tar -xzf vz_riban-lv2-arm64.tar.gz -C /zynthian/zynthian-plugins/lv2" \
+            vz_riban-lv2-*.tar.gz
+
   release:
     name: Release (tags)
     if: github.ref_type == 'tag'
-    needs: [firmware, fm1core]
+    needs: [firmware, fm1core, lv2]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -162,7 +230,7 @@ jobs:
         run: |
           V="${GITHUB_REF_NAME#v}"
           mkdir -p out
-          cp dist/vz-riban-"$V".fwsc dist/VZ-riban-"$V"-fm1core-linux-*.tar.gz out/
+          cp dist/vz-riban-"$V".fwsc dist/VZ-riban-"$V"-fm1core-linux-*.tar.gz dist/vz_riban-lv2-*.tar.gz out/
           (cd out && sha256sum * > SHA256SUMS)
           cat out/SHA256SUMS
           awk -v v="$V" '/^## /{p = ($2 == v); next} p' CHANGELOG.md > NOTES.md

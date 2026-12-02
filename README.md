@@ -28,6 +28,7 @@ tools/gen_vz_tables.py     waves, pitch, rates, curves -> firmware/gen/vz_tables
 tools/syx2bank.py          a VZ .syx dump -> a built-in bank (firmware/gen/vz_bank_*.h)
 tools/voices/              128 original voices -> assets/banks/VZ-riban-*.syx (docs/VOICES.md)
 fm1core/                   VZ-riban as an FM1VST core (tools/build_fm1core.sh -> build/VZ-riban.fm1core)
+lv2/                       VZ-riban as an LV2 instrument, with DPF (make -C lv2 -> lv2/bin/vz_riban.lv2)
 ```
 
 ## Hear it, build it
@@ -42,6 +43,10 @@ python3 tools/fm1_install.py build/vz-riban.fwsc
 
 **On Zynthian (or in FM1VST):** `tools/build_fm1core.sh` builds `build/VZ-riban.fm1core`, a core module (ABI 6)
 for FM1Player, the Zynthian FM-1 instrument: [docs/FM1CORE.md](docs/FM1CORE.md).
+
+**As an LV2 plugin (zynthian, Ardour, Carla...):** `make -C lv2` builds `lv2/bin/vz_riban.lv2`, the same engine
+with a native GUI, a zynthian widget and the 128 voices as presets. Optional: the firmware never needs it, and it
+fetches DPF itself: [lv2/README.md](lv2/README.md).
 
 **New voices:** 128 original voices in 16 styled banks, free to share with the firmware:
 [docs/VOICES.md](docs/VOICES.md).

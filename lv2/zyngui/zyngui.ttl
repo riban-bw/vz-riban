@@ -1,0 +1,11 @@
+@prefix ui:     <http://lv2plug.in/ns/extensions/ui#> .
+@prefix zyngui: <http://zynthian.org/ns/lv2/zyngui#> .
+
+# Zynthian widget for this plugin (see zynthian-ui/lv2/zyngui.lv2/zyngui.ttl)
+<urn:riban:vz-riban> ui:ui <urn:riban:vz-riban#zyngui> .
+
+<urn:riban:vz-riban#zyngui>
+	a zyngui:widget ;
+	ui:binary <zynthian_widget_vz_riban.py> ;
+	zyngui:apiVersion 1 ;
+	zyngui:help <zynthian_widget_vz_riban.html> .

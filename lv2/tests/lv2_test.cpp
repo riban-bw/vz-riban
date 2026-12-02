@@ -1,0 +1,463 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// VZ-riban LV2: the built bundle (bin/vz_riban.lv2) in a small offline LV2 host (lilv), no audio system needed.
+//   tests/run.sh                 (builds this and the firmware's voice renderer, then runs it)
+//   lv2_test RENDER MEMORY1.syx MEMORY2.syx     RENDER: build/host/vz_voice_render (the firmware's engine, 44.1 kHz)
+// Checks: the output at 44.1 kHz is the firmware engine's, bit for bit; a voice dump (SysEx) replaces the voice;
+// the controls edit the right bytes; the state saves and restores the voice; at 48 kHz the pitch is right; two
+// instances in one process don't share an engine; silence when idle.
+
+#include <lilv/lilv.h>
+#include <lv2/atom/atom.h>
+#include <lv2/atom/forge.h>
+#include <lv2/atom/util.h>
+#include <lv2/buf-size/buf-size.h>
+#include <lv2/midi/midi.h>
+#include <lv2/options/options.h>
+#include <lv2/parameters/parameters.h>
+#include <lv2/presets/presets.h>
+#include <lv2/state/state.h>
+#include <lv2/urid/urid.h>
+#include <lv2/worker/worker.h>
+
+#include <cmath>
+#include <cstdio>
+#include <cstdlib>
+#include <cstring>
+#include <map>
+#include <string>
+#include <vector>
+
+static const char* URI = "urn:riban:vz-riban";
+static int fails = 0, checks = 0;
+#define CHECK(c, ...) do { checks++; if (!(c)) { fails++; printf("FAIL  "); } else printf("ok    "); printf(__VA_ARGS__); printf("\n"); } while (0)
+
+// ---- URID map
+static std::vector<std::string> gUris;
+static LV2_URID mapUri(LV2_URID_Map_Handle, const char* uri)
+{
+    for (size_t i = 0; i < gUris.size(); ++i)
+        if (gUris[i] == uri) return static_cast<LV2_URID>(i + 1);
+    gUris.push_back(uri);
+    return static_cast<LV2_URID>(gUris.size());
+}
+static const char* unmapUri(LV2_URID_Unmap_Handle, LV2_URID u) { return u && u <= gUris.size() ? gUris[u - 1].c_str() : nullptr; }
+static LV2_URID_Map gMap = {nullptr, mapUri};
+static LV2_URID_Unmap gUnmap = {nullptr, unmapUri};
+
+// ---- a synchronous worker (offline: the work runs at once, its response before the next run())
+struct Worker
+{
+    LilvInstance** inst;
+    std::vector<std::vector<uint8_t>> responses;
+};
+static LV2_Worker_Status workRespond(LV2_Worker_Respond_Handle h, uint32_t size, const void* data)
+{
+    static_cast<Worker*>(h)->responses.emplace_back(static_cast<const uint8_t*>(data), static_cast<const uint8_t*>(data) + size);
+    return LV2_WORKER_SUCCESS;
+}
+static LV2_Worker_Status scheduleWork(LV2_Worker_Schedule_Handle h, uint32_t size, const void* data)
+{
+    Worker* w = static_cast<Worker*>(h);
+    const LV2_Worker_Interface* wi = static_cast<const LV2_Worker_Interface*>(lilv_instance_get_extension_data(*w->inst, LV2_WORKER__interface));
+    if (!wi) return LV2_WORKER_ERR_UNKNOWN;
+    return wi->work(lilv_instance_get_handle(*w->inst), workRespond, w, size, data);
+}
+
+static LilvWorld* gWorld;
+static const LilvPlugin* gPlugin;
+static const uint32_t kBlock = 256;
+
+struct Host
+{
+    LilvInstance* inst = nullptr;
+    std::vector<float> controls;
+    std::map<std::string, uint32_t> index;     // control symbol -> port
+    size_t inputs = 0;
+    std::vector<float> out;
+    alignas(8) uint8_t midiBuf[16384];
+    alignas(8) uint8_t dummyAtom[4096];
+    LV2_Atom_Forge forge;
+    uint32_t midiPort = 0;
+    int32_t maxBlock = kBlock, minBlock = 1;
+    float rate = 44100.0f;
+    std::vector<LV2_Options_Option> options;
+    Worker worker{&inst, {}};
+    LV2_Worker_Schedule schedule{&worker, scheduleWork};
+
+    Host(double sr)
+    {
+        rate = static_cast<float>(sr);
+        const LV2_URID atomInt = mapUri(nullptr, LV2_ATOM__Int), atomFloat = mapUri(nullptr, LV2_ATOM__Float);
+        options = {
+            {LV2_OPTIONS_INSTANCE, 0, mapUri(nullptr, LV2_BUF_SIZE__maxBlockLength), sizeof(int32_t), atomInt, &maxBlock},
+            {LV2_OPTIONS_INSTANCE, 0, mapUri(nullptr, LV2_BUF_SIZE__minBlockLength), sizeof(int32_t), atomInt, &minBlock},
+            {LV2_OPTIONS_INSTANCE, 0, mapUri(nullptr, LV2_PARAMETERS__sampleRate), sizeof(float), atomFloat, &rate},
+            {LV2_OPTIONS_INSTANCE, 0, 0, 0, 0, nullptr}};
+        static LV2_Feature fMap = {LV2_URID__map, &gMap}, fUnmap = {LV2_URID__unmap, &gUnmap};
+        LV2_Feature fOpts = {LV2_OPTIONS__options, options.data()};
+        LV2_Feature boundedBlock = {LV2_BUF_SIZE__boundedBlockLength, nullptr};
+        LV2_Feature fWork = {LV2_WORKER__schedule, &schedule};
+        const LV2_Feature* features[] = {&fMap, &fUnmap, &fOpts, &boundedBlock, &fWork, nullptr};
+        inst = lilv_plugin_instantiate(gPlugin, sr, features);
+        if (!inst) return;
+        const uint32_t n = lilv_plugin_get_num_ports(gPlugin);
+        controls.assign(n, 0.0f);
+        out.assign(kBlock, 0.0f);
+        std::vector<float> mins(n), maxs(n), defs(n);
+        lilv_plugin_get_port_ranges_float(gPlugin, mins.data(), maxs.data(), defs.data());
+        LilvNode* audio = lilv_new_uri(gWorld, LV2_CORE__AudioPort);
+        LilvNode* control = lilv_new_uri(gWorld, LV2_CORE__ControlPort);
+        LilvNode* input = lilv_new_uri(gWorld, LV2_CORE__InputPort);
+        LilvNode* atom = lilv_new_uri(gWorld, LV2_ATOM__AtomPort);
+        for (uint32_t i = 0; i < n; ++i)
+        {
+            const LilvPort* p = lilv_plugin_get_port_by_index(gPlugin, i);
+            const std::string sym = lilv_node_as_string(lilv_port_get_symbol(gPlugin, p));
+            if (lilv_port_is_a(gPlugin, p, control))
+            {
+                controls[i] = std::isnan(defs[i]) ? 0.0f : defs[i];
+                index[sym] = i;
+                if (lilv_port_is_a(gPlugin, p, input)) inputs++;
+                lilv_instance_connect_port(inst, i, &controls[i]);
+            }
+            else if (lilv_port_is_a(gPlugin, p, audio))
+                lilv_instance_connect_port(inst, i, out.data());
+            else if (lilv_port_is_a(gPlugin, p, atom))
+            {
+                if (lilv_port_is_a(gPlugin, p, input)) { midiPort = i; lilv_instance_connect_port(inst, i, midiBuf); }
+                else lilv_instance_connect_port(inst, i, dummyAtom);
+            }
+        }
+        lilv_node_free(audio); lilv_node_free(control); lilv_node_free(input); lilv_node_free(atom);
+        lv2_atom_forge_init(&forge, &gMap);
+        lilv_instance_activate(inst);
+    }
+    ~Host() { if (inst) { lilv_instance_deactivate(inst); lilv_instance_free(inst); } }
+
+    void set(const char* sym, float v) { controls[index.at(sym)] = v; }
+    float get(const char* sym) const { return controls[index.at(sym)]; }
+    std::string name() const
+    {
+        std::string n;
+        for (int k = 1; k <= 4; ++k)
+        {
+            const uint32_t x = static_cast<uint32_t>(get(("name_" + std::to_string(k)).c_str()));
+            for (int c = 2; c >= 0; --c) n += static_cast<char>((x >> (7 * c)) & 0x7F);
+        }
+        return n;
+    }
+
+    // one block; msgs: MIDI messages at frame 0
+    void run(const std::vector<std::vector<uint8_t>>& msgs = {})
+    {
+        lv2_atom_forge_set_buffer(&forge, midiBuf, sizeof midiBuf);
+        LV2_Atom_Forge_Frame frame;
+        lv2_atom_forge_sequence_head(&forge, &frame, 0);
+        const LV2_URID midiEvent = mapUri(nullptr, LV2_MIDI__MidiEvent);
+        for (const auto& m : msgs)
+        {
+            lv2_atom_forge_frame_time(&forge, 0);
+            lv2_atom_forge_atom(&forge, static_cast<uint32_t>(m.size()), midiEvent);
+            lv2_atom_forge_write(&forge, m.data(), static_cast<uint32_t>(m.size()));
+        }
+        lv2_atom_forge_pop(&forge, &frame);
+        reinterpret_cast<LV2_Atom*>(dummyAtom)->size = sizeof dummyAtom - sizeof(LV2_Atom);
+        lilv_instance_run(inst, kBlock);
+        if (!worker.responses.empty())
+        {
+            const LV2_Worker_Interface* wi = static_cast<const LV2_Worker_Interface*>(lilv_instance_get_extension_data(inst, LV2_WORKER__interface));
+            for (const auto& r : worker.responses) wi->work_response(lilv_instance_get_handle(inst), static_cast<uint32_t>(r.size()), r.data());
+            worker.responses.clear();
+        }
+    }
+
+    std::vector<float> play(double seconds, const std::vector<std::vector<uint8_t>>& first = {})
+    {
+        std::vector<float> all;
+        const uint32_t blocks = static_cast<uint32_t>(seconds * rate) / kBlock;
+        for (uint32_t b = 0; b < blocks; ++b)
+        {
+            run(b == 0 ? first : std::vector<std::vector<uint8_t>>{});
+            all.insert(all.end(), out.begin(), out.end());
+        }
+        return all;
+    }
+
+    // the "voice" state, through the plugin's LV2 state interface
+    std::string saveVoice()
+    {
+        const LV2_State_Interface* si = static_cast<const LV2_State_Interface*>(lilv_instance_get_extension_data(inst, LV2_STATE__interface));
+        if (!si) return "";
+        struct Ctx { std::string voice; } ctx;
+        auto store = [](LV2_State_Handle h, uint32_t key, const void* value, size_t size, uint32_t, uint32_t) -> LV2_State_Status {
+            const char* k = unmapUri(nullptr, key);
+            if (k && std::strstr(k, "voice")) static_cast<Ctx*>(h)->voice.assign(static_cast<const char*>(value), strnlen(static_cast<const char*>(value), size));
+            return LV2_STATE_SUCCESS;
+        };
+        static LV2_Feature fMap = {LV2_URID__map, &gMap};
+        const LV2_Feature* f[] = {&fMap, nullptr};
+        si->save(lilv_instance_get_handle(inst), store, &ctx, LV2_STATE_IS_POD | LV2_STATE_IS_PORTABLE, f);
+        return ctx.voice;
+    }
+
+    void restoreVoice(const std::string& hex)
+    {
+        const LV2_State_Interface* si = static_cast<const LV2_State_Interface*>(lilv_instance_get_extension_data(inst, LV2_STATE__interface));
+        struct Ctx { std::string hex; LV2_URID string; } ctx{hex, mapUri(nullptr, LV2_ATOM__String)};
+        auto retrieve = [](LV2_State_Handle h, uint32_t key, size_t* size, uint32_t* type, uint32_t* flags) -> const void* {
+            Ctx* c = static_cast<Ctx*>(h);
+            const char* k = unmapUri(nullptr, key);
+            if (!k || !std::strstr(k, "voice")) return nullptr;
+            *size = c->hex.size() + 1; *type = c->string; *flags = LV2_STATE_IS_POD;
+            return c->hex.c_str();
+        };
+        static LV2_Feature fMap = {LV2_URID__map, &gMap};
+        const LV2_Feature* f[] = {&fMap, nullptr};
+        si->restore(lilv_instance_get_handle(inst), retrieve, &ctx, 0, f);
+    }
+};
+
+// ---- helpers
+static std::vector<std::vector<uint8_t>> readBank(const char* path)
+{
+    std::vector<std::vector<uint8_t>> voices;
+    FILE* f = std::fopen(path, "rb");
+    if (!f) return voices;
+    std::vector<uint8_t> d;
+    int c;
+    while ((c = std::fgetc(f)) != EOF) d.push_back(static_cast<uint8_t>(c));
+    std::fclose(f);
+    for (size_t i = 0; i + 6 < d.size(); ++i)
+        if (d[i] == 0xF0 && d[i + 1] == 0x44 && d[i + 5] == 0x74)
+        {
+            for (size_t k = 0; k < 64; ++k)
+            {
+                std::vector<uint8_t> v(336);
+                const size_t at = i + 6 + k * 673;
+                for (size_t q = 0; q < 336; ++q) v[q] = static_cast<uint8_t>(d[at + 2 * q] << 4 | d[at + 2 * q + 1]);
+                voices.push_back(v);
+            }
+            break;
+        }
+    return voices;
+}
+
+static std::vector<uint8_t> voiceDump(const std::vector<uint8_t>& v)
+{
+    std::vector<uint8_t> m = {0xF0, 0x44, 0x03, 0x00, 0x70, 0x00, 0x40};
+    uint32_t sum = 0;
+    for (uint8_t b : v) { m.push_back(b >> 4); m.push_back(b & 15); sum += b; }
+    m.push_back(static_cast<uint8_t>((128 - sum % 128) % 128));
+    m.push_back(0xF7);
+    return m;
+}
+
+static std::vector<float> firmware(const char* render, const std::vector<uint8_t>& v, double seconds, int note)
+{
+    char tmp[] = "/tmp/vz_lv2_test_XXXXXX";
+    const int fd = mkstemp(tmp);
+    if (fd < 0) return {};
+    FILE* f = fdopen(fd, "wb");
+    std::fwrite(v.data(), 1, v.size(), f);
+    std::fclose(f);
+    char cmd[512];
+    std::snprintf(cmd, sizeof cmd, "%s %s %g 0,%d,100", render, tmp, seconds, note);
+    FILE* p = popen(cmd, "r");
+    std::vector<float> out;
+    float x;
+    while (std::fread(&x, sizeof x, 1, p) == 1) out.push_back(x);
+    pclose(p);
+    std::remove(tmp);
+    return out;
+}
+
+static double rms(const std::vector<float>& x, size_t a, size_t b)
+{
+    double s = 0; size_t n = 0;
+    for (size_t i = a; i < b && i < x.size(); ++i, ++n) s += double(x[i]) * x[i];
+    return n ? std::sqrt(s / n) : 0.0;
+}
+
+static double frequency(const std::vector<float>& x, size_t a, size_t b, double sr)   // by upward zero crossings
+{
+    double first = -1, last = -1; int n = 0;
+    for (size_t i = a + 1; i < b && i < x.size(); ++i)
+        if (x[i - 1] < 0 && x[i] >= 0)
+        {
+            const double t = (i - 1) + x[i - 1] / (x[i - 1] - x[i]);
+            if (first < 0) first = t; else n++;
+            last = t;
+        }
+    return n > 0 ? n * sr / (last - first) : 0.0;
+}
+
+static std::vector<uint8_t> note(int on, int key, int vel) { return {static_cast<uint8_t>(on ? 0x90 : 0x80), static_cast<uint8_t>(key), static_cast<uint8_t>(vel)}; }
+
+int main(int argc, char** argv)
+{
+    if (argc < 4) { std::fprintf(stderr, "usage: lv2_test RENDER MEMORY1.syx MEMORY2.syx\n"); return 2; }
+    const char* render = argv[1];
+    const auto bank = readBank(argv[2]);
+    CHECK(bank.size() == 64, "a bank of 64 voices from %s", argv[2]);
+
+    gWorld = lilv_world_new();
+    lilv_world_load_all(gWorld);
+    LilvNode* uri = lilv_new_uri(gWorld, URI);
+    gPlugin = lilv_plugins_get_by_uri(lilv_world_get_all_plugins(gWorld), uri);
+    CHECK(gPlugin != nullptr, "the plugin %s is on LV2_PATH", URI);
+    if (!gPlugin) return 1;
+
+    {   // INIT, 44.1 kHz: silence, then the firmware's sound bit for bit
+        Host h(44100);
+        CHECK(h.inst != nullptr, "instantiates at 44.1 kHz");
+        if (!h.inst) return 1;
+        CHECK(h.inputs == 51 && h.index.size() == 65, "51 controls, 14 outputs (%zu, %zu)", h.inputs, h.index.size() - h.inputs);
+        const auto idle = h.play(0.1);
+        CHECK(rms(idle, 0, idle.size()) == 0.0, "silent with no notes");
+        CHECK(h.name() == "INIT VOICE  " && h.get("notes") == 0, "outputs: name \"%s\", no notes", h.name().c_str());
+        const auto x = h.play(1.0, {note(1, 69, 100)});
+        CHECK(h.get("notes") == 1 && h.get("m1_env") > 0.1f && h.get("m2_env") == 0.0f,
+              "outputs: 1 note, M1 sounding (%.3f), M2 not", h.get("m1_env"));
+        CHECK(static_cast<uint32_t>(h.get("layout")) == (1u << 11), "outputs: layout: lines MIX, no EXT, M1 on (%u)", static_cast<uint32_t>(h.get("layout")));
+        std::vector<uint8_t> init(336);
+        const std::string hex = h.saveVoice();
+        for (size_t i = 0; i < 336 && hex.size() == 672; ++i) init[i] = static_cast<uint8_t>(std::stoi(hex.substr(2 * i, 2), nullptr, 16));
+        CHECK(hex.size() == 672 && std::string(init.begin() + 322, init.begin() + 334) == "INIT VOICE  ", "the state holds the INIT voice");
+        const auto fw = firmware(render, init, 1.0, 69);
+        size_t diff = 0, n = std::min(fw.size(), x.size());
+        for (size_t i = 0; i < n; ++i) if (fw[i] != x[i]) { diff = i + 1; break; }
+        CHECK(n > 40000 && diff == 0, "INIT, A4: the firmware's samples, bit for bit (%zu compared%s)", n, diff ? ", differ" : "");
+        const double f = frequency(x, 4410, 40000, 44100);
+        CHECK(std::fabs(f - 442.0) < 0.5, "A4 = 442 Hz as the VZ-1 (%.2f Hz)", f);
+    }
+
+    {   // a voice dump; voices without shared LFOs match the firmware bit for bit, the others closely
+        int exact = 0, close = 0, tested = 0;
+        for (size_t k = 0; k < bank.size(); k += 4)
+        {
+            Host h(44100);
+            const auto& v = bank[k];
+            const auto x = h.play(1.0, {voiceDump(v), note(1, 60, 100)});
+            if (h.name() != std::string(reinterpret_cast<const char*>(v.data() + 322), 12)) printf("      name output \"%s\"\n", h.name().c_str());
+            const std::string hex = h.saveVoice();
+            std::vector<uint8_t> got(336);
+            for (size_t i = 0; i < 336 && hex.size() == 672; ++i) got[i] = static_cast<uint8_t>(std::stoi(hex.substr(2 * i, 2), nullptr, 16));
+            const auto fw = firmware(render, v, 1.0, 60);
+            const size_t n = std::min(fw.size(), x.size());
+            bool same = n > 40000 && got == v;
+            double err = 0, ref = 0;
+            for (size_t i = 0; i < n; ++i) { if (fw[i] != x[i]) same = false; err += double(fw[i] - x[i]) * (fw[i] - x[i]); ref += double(fw[i]) * fw[i]; }
+            const bool sharedLfo = (v[315] && !(v[314] & 8)) || (v[319] && !(v[318] & 8));
+            tested++;
+            if (same) exact++;
+            else if (sharedLfo && got == v && err < 0.05 * ref) close++;
+            else printf("      %.12s: differs (err/ref %.3g)\n", reinterpret_cast<const char*>(v.data() + 322), ref ? err / ref : 0.0);
+        }
+        CHECK(exact + close == tested, "voice dumps: %d of %d voices bit for bit, %d with a shared LFO close", exact, tested, close);
+    }
+
+    {   // controls edit the voice; state restore
+        Host h(44100);
+        h.play(0.05);
+        h.set("level", 80); h.set("octave", -1); h.set("line_b", 2); h.set("ext_bc", 1);
+        h.set("m2_level", 50); h.set("m2_wave", 3); h.set("m3_coarse", -7); h.set("m3_fine", 21); h.set("vib_rate", 99);
+        h.play(0.05);
+        const uint32_t lay = static_cast<uint32_t>(h.get("layout"));
+        CHECK(((lay >> 2) & 3) == 2 && (lay & (2u << 8)) && (lay & (3u << 11)) == (3u << 11), "outputs: layout follows the controls (%u)", lay);
+        const std::string hex = h.saveVoice();
+        std::vector<uint8_t> v(336);
+        for (size_t i = 0; i < 336 && hex.size() == 672; ++i) v[i] = static_cast<uint8_t>(std::stoi(hex.substr(2 * i, 2), nullptr, 16));
+        CHECK(v[174] == 19, "level 80 -> TOTAL LEVEL byte 19 (%d)", v[174]);
+        CHECK((v[314] & 0xE0) == 0x20, "octave -1 (%02x)", v[314]);
+        CHECK((v[2] >> 6) == 2 && (v[0] & 2), "line B RING, EXT B>C");
+        CHECK(v[176] == 49 && ((v[1] >> 3) & 7) == 3, "M2: depth 50 on (%d), SAW3", v[176]);
+        CHECK(v[10] == 7 && (v[9] >> 2) == 21, "M3 detune -7 semitones, fine 21 (%02x %02x)", v[10], v[9]);
+        CHECK(v[316] == 127, "vibrato rate 99 -> 127");
+        h.set("m2_level", 0); h.play(0.05);
+        const std::string off = h.saveVoice();
+        CHECK(off.size() == 672 && std::stoi(off.substr(2 * 176, 2), nullptr, 16) == 0xFF, "level 0: M2 OFF");
+        std::string ipd;
+        { char b[3]; for (uint8_t x : bank[0]) { std::snprintf(b, sizeof b, "%02x", x); ipd += b; } }
+        h.restoreVoice(ipd);
+        h.play(0.05);
+        CHECK(h.saveVoice() == ipd, "state restore: the voice is IPD GRAND's, saved back the same");
+        CHECK(h.name() == "IPD GRAND   ", "state restore: name output \"%s\"", h.name().c_str());
+    }
+
+    {   // 48 kHz: resampled, same pitch, no sound idle
+        Host h(48000);
+        CHECK(h.inst != nullptr, "instantiates at 48 kHz");
+        if (!h.inst) return 1;
+        const auto x = h.play(1.0, {note(1, 69, 100)});
+        const double f = frequency(x, 4800, 44000, 48000);
+        CHECK(std::fabs(f - 442.0) < 0.5, "48 kHz: A4 = 442 Hz (%.2f Hz)", f);
+        Host h44(44100);
+        const auto y = h44.play(1.0, {note(1, 69, 100)});
+        const double a = rms(x, 4800, 44000), b = rms(y, 4410, 40000);
+        CHECK(std::fabs(20 * std::log10(a / b)) < 0.1, "48 kHz: the same level (%.3f dB)", 20 * std::log10(a / b));
+    }
+
+    {   // two instances at once: separate engines
+        Host a(44100), b(44100);
+        a.run({note(1, 69, 100)});
+        const auto xb = b.play(0.2);
+        CHECK(rms(xb, 0, xb.size()) == 0.0, "a note on one instance is not heard on another");
+    }
+
+    {   // the presets: 16 banks of 8; each restores its voice exactly (its port values agree with its voice)
+        const auto bank2 = readBank(argv[3]);
+        LilvNode* presetClass = lilv_new_uri(gWorld, LV2_PRESETS__Preset);
+        LilvNode* bankClass = lilv_new_uri(gWorld, LV2_PRESETS__Bank);
+        LilvNodes* banks = lilv_plugin_get_related(gPlugin, bankClass);
+        CHECK(lilv_nodes_size(banks) == 16, "16 preset banks (%u)", lilv_nodes_size(banks));
+        lilv_nodes_free(banks);
+        LilvNodes* presets = lilv_plugin_get_related(gPlugin, presetClass);
+        CHECK(lilv_nodes_size(presets) == 128, "128 presets (%u)", lilv_nodes_size(presets));
+        Host h(44100);
+        int good = 0, n = 0;
+        LILV_FOREACH(nodes, it, presets)
+        {
+            const LilvNode* preset = lilv_nodes_get(presets, it);
+            const std::string u = lilv_node_as_uri(preset);   // ...#preset-1A1
+            const size_t at = u.find("#preset-");
+            const int mem = u[at + 8] - '1', b = u[at + 9] - 'A', k = u[at + 10] - '1';
+            const auto& want = (mem == 0 ? bank : bank2)[static_cast<size_t>(b * 8 + k)];
+            lilv_world_load_resource(gWorld, preset);
+            LilvState* st = lilv_state_new_from_world(gWorld, &gMap, preset);
+            if (!st) { printf("      %s: no state\n", u.c_str()); continue; }
+            auto setPort = [](const char* sym, void* data, const void* value, uint32_t size, uint32_t type) {
+                Host* hh = static_cast<Host*>(data);
+                if (size == sizeof(float) && type == mapUri(nullptr, LV2_ATOM__Float)) hh->set(sym, *static_cast<const float*>(value));
+            };
+            static LV2_Feature fMap = {LV2_URID__map, &gMap};
+            const LV2_Feature* f[] = {&fMap, nullptr};
+            lilv_state_restore(st, h.inst, setPort, &h, 0, f);
+            h.run();
+            std::string hex;
+            { char x[3]; for (uint8_t c : want) { std::snprintf(x, sizeof x, "%02x", c); hex += x; } }
+            const std::string label = lilv_state_get_label(st) ? lilv_state_get_label(st) : "";
+            const std::string name = std::string(reinterpret_cast<const char*>(want.data() + 322), 12);
+            if (h.saveVoice() == hex && label.find(name.substr(0, name.find_last_not_of(' ') + 1)) == 4) good++;
+            else
+            {
+                const std::string got = h.saveVoice();
+                std::string where;
+                for (size_t q = 0; q < 336 && got.size() == 672; ++q)
+                    if (got.compare(2 * q, 2, hex, 2 * q, 2) != 0 && where.size() < 60)
+                        where += " " + std::to_string(q) + ":" + got.substr(2 * q, 2) + "/" + hex.substr(2 * q, 2);
+                printf("      %s \"%s\": voice differs (byte:got/want)%s\n", u.c_str(), label.c_str(), where.c_str());
+            }
+            n++;
+            lilv_state_free(st);
+        }
+        CHECK(n == 128 && good == 128, "every preset restores its voice exactly (%d of %d)", good, n);
+        lilv_nodes_free(presets);
+        lilv_node_free(presetClass);
+        lilv_node_free(bankClass);
+    }
+
+    lilv_node_free(uri);
+    lilv_world_free(gWorld);
+    printf("%d checks, %d failed\n", checks, fails);
+    return fails ? 1 : 0;
+}

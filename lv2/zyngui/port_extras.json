@@ -1,0 +1,27 @@
+{
+  "_comment": "Extra TTL statements per port symbol (or 'group:<symbol>'), added after the build. See references/dpf.md of the zynthian-lv2-plugin skill.",
+  "group:m1": [
+    "a <http://lv2plug.in/ns/ext/parameters#OscillatorControls>"
+  ],
+  "group:m2": [
+    "a <http://lv2plug.in/ns/ext/parameters#OscillatorControls>"
+  ],
+  "group:m3": [
+    "a <http://lv2plug.in/ns/ext/parameters#OscillatorControls>"
+  ],
+  "group:m4": [
+    "a <http://lv2plug.in/ns/ext/parameters#OscillatorControls>"
+  ],
+  "group:m5": [
+    "a <http://lv2plug.in/ns/ext/parameters#OscillatorControls>"
+  ],
+  "group:m6": [
+    "a <http://lv2plug.in/ns/ext/parameters#OscillatorControls>"
+  ],
+  "group:m7": [
+    "a <http://lv2plug.in/ns/ext/parameters#OscillatorControls>"
+  ],
+  "group:m8": [
+    "a <http://lv2plug.in/ns/ext/parameters#OscillatorControls>"
+  ]
+}

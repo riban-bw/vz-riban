@@ -1,0 +1,891 @@
+{
+  "name": "VZ-riban",
+  "symbol": "vz_riban",
+  "class": "VZRiban",
+  "uri": "urn:riban:vz-riban",
+  "brand_id": "Rban",
+  "unique_id": "VZrb",
+  "maker": "riban",
+  "description": "A Casio VZ-1 / VZ-10M compatible iPD voice synthesizer",
+  "license": "GPL-3.0-only",
+  "homepage": "https://github.com/riban-bw/VZ-riban",
+  "version": [
+    0,
+    2,
+    0
+  ],
+  "lv2_category": "lv2:InstrumentPlugin",
+  "audio_inputs": 0,
+  "audio_outputs": 1,
+  "midi_input": true,
+  "midi_output": false,
+  "is_synth": true,
+  "github": "riban-bw/VZ-riban",
+  "groups": [
+    {
+      "symbol": "voice",
+      "name": "Voice"
+    },
+    {
+      "symbol": "lines",
+      "name": "Lines"
+    },
+    {
+      "symbol": "ext",
+      "name": "Ext phase"
+    },
+    {
+      "symbol": "m1",
+      "name": "Module 1",
+      "class": "oscillator"
+    },
+    {
+      "symbol": "m2",
+      "name": "Module 2",
+      "class": "oscillator"
+    },
+    {
+      "symbol": "m3",
+      "name": "Module 3",
+      "class": "oscillator"
+    },
+    {
+      "symbol": "m4",
+      "name": "Module 4",
+      "class": "oscillator"
+    },
+    {
+      "symbol": "m5",
+      "name": "Module 5",
+      "class": "oscillator"
+    },
+    {
+      "symbol": "m6",
+      "name": "Module 6",
+      "class": "oscillator"
+    },
+    {
+      "symbol": "m7",
+      "name": "Module 7",
+      "class": "oscillator"
+    },
+    {
+      "symbol": "m8",
+      "name": "Module 8",
+      "class": "oscillator"
+    },
+    {
+      "symbol": "vib",
+      "name": "Vibrato"
+    },
+    {
+      "symbol": "trem",
+      "name": "Tremolo"
+    }
+  ],
+  "params": [
+    {
+      "symbol": "level",
+      "name": "Level",
+      "min": 0,
+      "max": 99,
+      "def": 99,
+      "group": "voice",
+      "hints": [
+        "integer"
+      ]
+    },
+    {
+      "symbol": "octave",
+      "name": "Octave",
+      "min": -2,
+      "max": 2,
+      "def": 0,
+      "group": "voice",
+      "hints": [
+        "integer"
+      ]
+    },
+    {
+      "symbol": "bend",
+      "name": "Bend range",
+      "min": 0,
+      "max": 12,
+      "def": 2,
+      "group": "voice",
+      "hints": [
+        "integer"
+      ],
+      "unit": "st"
+    },
+    {
+      "symbol": "pitch_depth",
+      "name": "Pitch env depth",
+      "min": 0,
+      "max": 63,
+      "def": 0,
+      "group": "voice",
+      "hints": [
+        "integer"
+      ]
+    },
+    {
+      "symbol": "line_a",
+      "name": "Line A",
+      "min": 0,
+      "max": 2,
+      "def": 0,
+      "group": "lines",
+      "hints": [
+        "integer"
+      ],
+      "enum": [
+        "MIX",
+        "PHASE",
+        "RING"
+      ]
+    },
+    {
+      "symbol": "line_b",
+      "name": "Line B",
+      "min": 0,
+      "max": 2,
+      "def": 0,
+      "group": "lines",
+      "hints": [
+        "integer"
+      ],
+      "enum": [
+        "MIX",
+        "PHASE",
+        "RING"
+      ]
+    },
+    {
+      "symbol": "line_c",
+      "name": "Line C",
+      "min": 0,
+      "max": 2,
+      "def": 0,
+      "group": "lines",
+      "hints": [
+        "integer"
+      ],
+      "enum": [
+        "MIX",
+        "PHASE",
+        "RING"
+      ]
+    },
+    {
+      "symbol": "line_d",
+      "name": "Line D",
+      "min": 0,
+      "max": 2,
+      "def": 0,
+      "group": "lines",
+      "hints": [
+        "integer"
+      ],
+      "enum": [
+        "MIX",
+        "PHASE",
+        "RING"
+      ]
+    },
+    {
+      "symbol": "ext_ab",
+      "name": "A>B",
+      "min": 0,
+      "max": 1,
+      "def": 0,
+      "group": "ext",
+      "hints": [
+        "boolean"
+      ]
+    },
+    {
+      "symbol": "ext_bc",
+      "name": "B>C",
+      "min": 0,
+      "max": 1,
+      "def": 0,
+      "group": "ext",
+      "hints": [
+        "boolean"
+      ]
+    },
+    {
+      "symbol": "ext_cd",
+      "name": "C>D",
+      "min": 0,
+      "max": 1,
+      "def": 0,
+      "group": "ext",
+      "hints": [
+        "boolean"
+      ]
+    },
+    {
+      "symbol": "m1_level",
+      "name": "M1 level",
+      "min": 0,
+      "max": 99,
+      "def": 99,
+      "group": "m1",
+      "hints": [
+        "integer"
+      ]
+    },
+    {
+      "symbol": "m1_wave",
+      "name": "M1 wave",
+      "min": 0,
+      "max": 7,
+      "def": 0,
+      "group": "m1",
+      "hints": [
+        "integer"
+      ],
+      "enum": [
+        "SINE",
+        "SAW1",
+        "SAW2",
+        "SAW3",
+        "SAW4",
+        "SAW5",
+        "NOISE1",
+        "NOISE2"
+      ]
+    },
+    {
+      "symbol": "m1_coarse",
+      "name": "M1 coarse",
+      "min": -59,
+      "max": 59,
+      "def": 0,
+      "group": "m1",
+      "hints": [
+        "integer"
+      ],
+      "unit": "st"
+    },
+    {
+      "symbol": "m1_fine",
+      "name": "M1 fine",
+      "min": 0,
+      "max": 63,
+      "def": 0,
+      "group": "m1",
+      "hints": [
+        "integer"
+      ]
+    },
+    {
+      "symbol": "m2_level",
+      "name": "M2 level",
+      "min": 0,
+      "max": 99,
+      "def": 0,
+      "group": "m2",
+      "hints": [
+        "integer"
+      ]
+    },
+    {
+      "symbol": "m2_wave",
+      "name": "M2 wave",
+      "min": 0,
+      "max": 7,
+      "def": 0,
+      "group": "m2",
+      "hints": [
+        "integer"
+      ],
+      "enum": [
+        "SINE",
+        "SAW1",
+        "SAW2",
+        "SAW3",
+        "SAW4",
+        "SAW5",
+        "NOISE1",
+        "NOISE2"
+      ]
+    },
+    {
+      "symbol": "m2_coarse",
+      "name": "M2 coarse",
+      "min": -59,
+      "max": 59,
+      "def": 0,
+      "group": "m2",
+      "hints": [
+        "integer"
+      ],
+      "unit": "st"
+    },
+    {
+      "symbol": "m2_fine",
+      "name": "M2 fine",
+      "min": 0,
+      "max": 63,
+      "def": 0,
+      "group": "m2",
+      "hints": [
+        "integer"
+      ]
+    },
+    {
+      "symbol": "m3_level",
+      "name": "M3 level",
+      "min": 0,
+      "max": 99,
+      "def": 0,
+      "group": "m3",
+      "hints": [
+        "integer"
+      ]
+    },
+    {
+      "symbol": "m3_wave",
+      "name": "M3 wave",
+      "min": 0,
+      "max": 7,
+      "def": 0,
+      "group": "m3",
+      "hints": [
+        "integer"
+      ],
+      "enum": [
+        "SINE",
+        "SAW1",
+        "SAW2",
+        "SAW3",
+        "SAW4",
+        "SAW5",
+        "NOISE1",
+        "NOISE2"
+      ]
+    },
+    {
+      "symbol": "m3_coarse",
+      "name": "M3 coarse",
+      "min": -59,
+      "max": 59,
+      "def": 0,
+      "group": "m3",
+      "hints": [
+        "integer"
+      ],
+      "unit": "st"
+    },
+    {
+      "symbol": "m3_fine",
+      "name": "M3 fine",
+      "min": 0,
+      "max": 63,
+      "def": 0,
+      "group": "m3",
+      "hints": [
+        "integer"
+      ]
+    },
+    {
+      "symbol": "m4_level",
+      "name": "M4 level",
+      "min": 0,
+      "max": 99,
+      "def": 0,
+      "group": "m4",
+      "hints": [
+        "integer"
+      ]
+    },
+    {
+      "symbol": "m4_wave",
+      "name": "M4 wave",
+      "min": 0,
+      "max": 7,
+      "def": 0,
+      "group": "m4",
+      "hints": [
+        "integer"
+      ],
+      "enum": [
+        "SINE",
+        "SAW1",
+        "SAW2",
+        "SAW3",
+        "SAW4",
+        "SAW5",
+        "NOISE1",
+        "NOISE2"
+      ]
+    },
+    {
+      "symbol": "m4_coarse",
+      "name": "M4 coarse",
+      "min": -59,
+      "max": 59,
+      "def": 0,
+      "group": "m4",
+      "hints": [
+        "integer"
+      ],
+      "unit": "st"
+    },
+    {
+      "symbol": "m4_fine",
+      "name": "M4 fine",
+      "min": 0,
+      "max": 63,
+      "def": 0,
+      "group": "m4",
+      "hints": [
+        "integer"
+      ]
+    },
+    {
+      "symbol": "m5_level",
+      "name": "M5 level",
+      "min": 0,
+      "max": 99,
+      "def": 0,
+      "group": "m5",
+      "hints": [
+        "integer"
+      ]
+    },
+    {
+      "symbol": "m5_wave",
+      "name": "M5 wave",
+      "min": 0,
+      "max": 7,
+      "def": 0,
+      "group": "m5",
+      "hints": [
+        "integer"
+      ],
+      "enum": [
+        "SINE",
+        "SAW1",
+        "SAW2",
+        "SAW3",
+        "SAW4",
+        "SAW5",
+        "NOISE1",
+        "NOISE2"
+      ]
+    },
+    {
+      "symbol": "m5_coarse",
+      "name": "M5 coarse",
+      "min": -59,
+      "max": 59,
+      "def": 0,
+      "group": "m5",
+      "hints": [
+        "integer"
+      ],
+      "unit": "st"
+    },
+    {
+      "symbol": "m5_fine",
+      "name": "M5 fine",
+      "min": 0,
+      "max": 63,
+      "def": 0,
+      "group": "m5",
+      "hints": [
+        "integer"
+      ]
+    },
+    {
+      "symbol": "m6_level",
+      "name": "M6 level",
+      "min": 0,
+      "max": 99,
+      "def": 0,
+      "group": "m6",
+      "hints": [
+        "integer"
+      ]
+    },
+    {
+      "symbol": "m6_wave",
+      "name": "M6 wave",
+      "min": 0,
+      "max": 7,
+      "def": 0,
+      "group": "m6",
+      "hints": [
+        "integer"
+      ],
+      "enum": [
+        "SINE",
+        "SAW1",
+        "SAW2",
+        "SAW3",
+        "SAW4",
+        "SAW5",
+        "NOISE1",
+        "NOISE2"
+      ]
+    },
+    {
+      "symbol": "m6_coarse",
+      "name": "M6 coarse",
+      "min": -59,
+      "max": 59,
+      "def": 0,
+      "group": "m6",
+      "hints": [
+        "integer"
+      ],
+      "unit": "st"
+    },
+    {
+      "symbol": "m6_fine",
+      "name": "M6 fine",
+      "min": 0,
+      "max": 63,
+      "def": 0,
+      "group": "m6",
+      "hints": [
+        "integer"
+      ]
+    },
+    {
+      "symbol": "m7_level",
+      "name": "M7 level",
+      "min": 0,
+      "max": 99,
+      "def": 0,
+      "group": "m7",
+      "hints": [
+        "integer"
+      ]
+    },
+    {
+      "symbol": "m7_wave",
+      "name": "M7 wave",
+      "min": 0,
+      "max": 7,
+      "def": 0,
+      "group": "m7",
+      "hints": [
+        "integer"
+      ],
+      "enum": [
+        "SINE",
+        "SAW1",
+        "SAW2",
+        "SAW3",
+        "SAW4",
+        "SAW5",
+        "NOISE1",
+        "NOISE2"
+      ]
+    },
+    {
+      "symbol": "m7_coarse",
+      "name": "M7 coarse",
+      "min": -59,
+      "max": 59,
+      "def": 0,
+      "group": "m7",
+      "hints": [
+        "integer"
+      ],
+      "unit": "st"
+    },
+    {
+      "symbol": "m7_fine",
+      "name": "M7 fine",
+      "min": 0,
+      "max": 63,
+      "def": 0,
+      "group": "m7",
+      "hints": [
+        "integer"
+      ]
+    },
+    {
+      "symbol": "m8_level",
+      "name": "M8 level",
+      "min": 0,
+      "max": 99,
+      "def": 0,
+      "group": "m8",
+      "hints": [
+        "integer"
+      ]
+    },
+    {
+      "symbol": "m8_wave",
+      "name": "M8 wave",
+      "min": 0,
+      "max": 7,
+      "def": 0,
+      "group": "m8",
+      "hints": [
+        "integer"
+      ],
+      "enum": [
+        "SINE",
+        "SAW1",
+        "SAW2",
+        "SAW3",
+        "SAW4",
+        "SAW5",
+        "NOISE1",
+        "NOISE2"
+      ]
+    },
+    {
+      "symbol": "m8_coarse",
+      "name": "M8 coarse",
+      "min": -59,
+      "max": 59,
+      "def": 0,
+      "group": "m8",
+      "hints": [
+        "integer"
+      ],
+      "unit": "st"
+    },
+    {
+      "symbol": "m8_fine",
+      "name": "M8 fine",
+      "min": 0,
+      "max": 63,
+      "def": 0,
+      "group": "m8",
+      "hints": [
+        "integer"
+      ]
+    },
+    {
+      "symbol": "vib_wave",
+      "name": "Vibr wave",
+      "min": 0,
+      "max": 3,
+      "def": 0,
+      "group": "vib",
+      "hints": [
+        "integer"
+      ],
+      "enum": [
+        "TRI",
+        "SAW UP",
+        "SAW DOWN",
+        "SQUARE"
+      ]
+    },
+    {
+      "symbol": "vib_depth",
+      "name": "Vibr depth",
+      "min": 0,
+      "max": 99,
+      "def": 0,
+      "group": "vib",
+      "hints": [
+        "integer"
+      ]
+    },
+    {
+      "symbol": "vib_rate",
+      "name": "Vibr rate",
+      "min": 0,
+      "max": 99,
+      "def": 0,
+      "group": "vib",
+      "hints": [
+        "integer"
+      ]
+    },
+    {
+      "symbol": "vib_delay",
+      "name": "Vibr delay",
+      "min": 0,
+      "max": 99,
+      "def": 0,
+      "group": "vib",
+      "hints": [
+        "integer"
+      ]
+    },
+    {
+      "symbol": "trem_wave",
+      "name": "Trem wave",
+      "min": 0,
+      "max": 3,
+      "def": 0,
+      "group": "trem",
+      "hints": [
+        "integer"
+      ],
+      "enum": [
+        "TRI",
+        "SAW UP",
+        "SAW DOWN",
+        "SQUARE"
+      ]
+    },
+    {
+      "symbol": "trem_depth",
+      "name": "Trem depth",
+      "min": 0,
+      "max": 99,
+      "def": 0,
+      "group": "trem",
+      "hints": [
+        "integer"
+      ]
+    },
+    {
+      "symbol": "trem_rate",
+      "name": "Trem rate",
+      "min": 0,
+      "max": 99,
+      "def": 0,
+      "group": "trem",
+      "hints": [
+        "integer"
+      ]
+    },
+    {
+      "symbol": "trem_delay",
+      "name": "Trem delay",
+      "min": 0,
+      "max": 99,
+      "def": 0,
+      "group": "trem",
+      "hints": [
+        "integer"
+      ]
+    }
+  ],
+  "outputs": [
+    {
+      "symbol": "notes",
+      "name": "Notes",
+      "min": 0,
+      "max": 16,
+      "def": 0,
+      "hints": [
+        "integer"
+      ]
+    },
+    {
+      "symbol": "m1_env",
+      "name": "M1 envelope",
+      "min": 0,
+      "max": 1,
+      "def": 0
+    },
+    {
+      "symbol": "m2_env",
+      "name": "M2 envelope",
+      "min": 0,
+      "max": 1,
+      "def": 0
+    },
+    {
+      "symbol": "m3_env",
+      "name": "M3 envelope",
+      "min": 0,
+      "max": 1,
+      "def": 0
+    },
+    {
+      "symbol": "m4_env",
+      "name": "M4 envelope",
+      "min": 0,
+      "max": 1,
+      "def": 0
+    },
+    {
+      "symbol": "m5_env",
+      "name": "M5 envelope",
+      "min": 0,
+      "max": 1,
+      "def": 0
+    },
+    {
+      "symbol": "m6_env",
+      "name": "M6 envelope",
+      "min": 0,
+      "max": 1,
+      "def": 0
+    },
+    {
+      "symbol": "m7_env",
+      "name": "M7 envelope",
+      "min": 0,
+      "max": 1,
+      "def": 0
+    },
+    {
+      "symbol": "m8_env",
+      "name": "M8 envelope",
+      "min": 0,
+      "max": 1,
+      "def": 0
+    },
+    {
+      "symbol": "layout",
+      "name": "Layout",
+      "min": 0,
+      "max": 524287,
+      "def": 0,
+      "hints": [
+        "integer"
+      ]
+    },
+    {
+      "symbol": "name_1",
+      "name": "Name 1",
+      "min": 0,
+      "max": 2097151,
+      "def": 0,
+      "hints": [
+        "integer"
+      ]
+    },
+    {
+      "symbol": "name_2",
+      "name": "Name 2",
+      "min": 0,
+      "max": 2097151,
+      "def": 0,
+      "hints": [
+        "integer"
+      ]
+    },
+    {
+      "symbol": "name_3",
+      "name": "Name 3",
+      "min": 0,
+      "max": 2097151,
+      "def": 0,
+      "hints": [
+        "integer"
+      ]
+    },
+    {
+      "symbol": "name_4",
+      "name": "Name 4",
+      "min": 0,
+      "max": 2097151,
+      "def": 0,
+      "hints": [
+        "integer"
+      ]
+    }
+  ],
+  "widget": {
+    "half_height": true
+  }
+}

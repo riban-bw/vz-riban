@@ -1,0 +1,32 @@
+<h1>VZ-riban</h1>
+<p>A Casio VZ-1 / VZ-10M compatible iPD (interactive Phase Distortion) synthesizer: the VZ-riban firmware's engine,
+playing one VZ voice, 16 notes. Its presets are the 128 VZ-riban voices, in 16 banks of 8, a style a bank.</p>
+
+<h2>Widget</h2>
+<p>The voice as it sounds: its name, the notes sounding, and its 4 <b>lines</b> (A to D) of two <b>modules</b>
+each. A module's box lights with its envelope as you play; a dashed box is a module that is off. Between a line's
+two modules: <b>+</b> MIX (both heard), <b>&gt;</b> PHASE (the first bends the phase of the second),
+<b>×</b> RING (the second, plus the two multiplied). An arrow from one line to the next is EXT PHASE: that line
+is not heard, it bends the phase of the next one.</p>
+
+<h2>Controls</h2>
+<ul>
+  <li><b>Voice</b>: Level (the whole voice), Octave, Bend range (semitones, for the pitch bend wheel), Pitch env
+    depth (how far the pitch envelope moves the pitch).</li>
+  <li><b>Lines</b>: each line's mode, MIX / PHASE / RING.</li>
+  <li><b>Ext phase</b>: A&gt;B, B&gt;C, C&gt;D: a line's output bends the phase of the next line.</li>
+  <li><b>Module 1 .. 8</b>: Level (its envelope's depth: 0 is off; in a PHASE line, the first module's level is
+    how bright the sound is), Wave, Coarse (semitones) and Fine (1/64 semitone) from the key's pitch. A module
+    set to a fixed pitch keeps it: Coarse and Fine do nothing there.</li>
+  <li><b>Vibrato</b>, <b>Tremolo</b>: Wave, Depth, Rate, Delay.</li>
+</ul>
+
+<h2>Tips</h2>
+<ul>
+  <li>The envelopes (8 steps each), key follow and velocity are kept with the voice but have no knobs here:
+    edit them with VZ Editor (riban-bw.github.io/vz-editor) through MIDI. A voice it sends (SysEx) replaces the
+    voice at once, and the widget shows it; the knobs keep their old values (a plugin can't move them) until
+    you turn one, which edits just that field of the new voice.</li>
+  <li>The presets and snapshots keep the whole voice, not only what the knobs show.</li>
+  <li>A sound that is too bright in a PHASE line: lower the first module's Level.</li>
+</ul>

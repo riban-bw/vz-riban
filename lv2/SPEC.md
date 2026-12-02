@@ -1,0 +1,102 @@
+# VZ-riban LV2: specification
+
+Living document: each decision made in the chat is written here before it's implemented.
+Status of each section: TODO / AGREED / DONE (implemented and tested on a zynthian).
+
+## Project — AGREED
+- An optional build target of this repository (`lv2/`), not a separate repo: it plays the firmware's own
+  `firmware/src/vz_engine.h`, and its presets are the banks in `assets/banks/`. The FM-1 build and its CI never
+  need it.
+- DPF is not a submodule: `make -C lv2` clones it on first use, at a pinned commit, into `lv2/dpf/` (ignored by git).
+- Built with the zynthian-lv2-plugin skill's layout and conventions (zynthian-ui `.claude/skills`).
+
+## Identity — AGREED
+- Name: VZ-riban · symbol: `vz_riban` · URI: `urn:riban:vz-riban`
+- Maker: riban · license: GPL-3.0-only (as the repository) · LV2 category: lv2:InstrumentPlugin
+- Purpose: a Casio VZ-1 / VZ-10M compatible iPD voice synthesizer, the VZ-riban firmware's engine as an LV2 synth
+
+## I/O — AGREED
+- Audio: no input, 1 output (mono, as the VZ engine)
+- MIDI in: notes (16-note polyphony, the firmware's voice stealing), sustain (CC64), pitch bend, all notes off;
+  SysEx: a voice dump (and a memory dump, see Open questions), as VZ Editor sends them
+- Scope: NORMAL mode only, one voice at a time. No operations, combinations or multi channel.
+
+## Controls (LV2 input ports) — DONE (pages and values checked on zynthian-v5)
+Pages = port groups, 4 controls per page in zynthian. Symbols are stable API. Every control edits a field of the
+current voice (docs/VZ1-DATA.md), in the panel's own units; the rest of the voice (8-step envelopes, key follow,
+velocity, fixed pitch, the name) is kept whole in the state and edited in VZ Editor.
+
+| Page | Symbol | Name | Range | Default | Unit | Type | Voice field / notes |
+|---|---|---|---|---|---|---|---|
+| Voice | `level` | Level | 0 .. 99 | 99 | | integer | TOTAL LEVEL (174) |
+| Voice | `octave` | Octave | -2 .. 2 | 0 | | integer | OCTAVE (314) |
+| Voice | `bend` | Bend range | 0 .. 12 | 2 | st | integer | plugin setting (not in the voice: the VZ-1 keeps it in operations) |
+| Voice | `pitch_depth` | Pitch env depth | 0 .. 63 | 0 | | integer | DCO ENV DEPTH (183) |
+| Lines | `line_a` .. `line_d` | Line A .. D | MIX / PHASE / RING | | | enum | line modes (1..4) |
+| Ext phase | `ext_ab`, `ext_bc`, `ext_cd` | A→B, B→C, C→D | off / on | off | | toggle | EXT PHASE (0); a group of 3 |
+| Module 1 .. 8 | `m1_level` .. | Level | 0 .. 99 | | | integer | DCA ENV DEPTH (175+m); 0 = module OFF |
+| Module 1 .. 8 | `m1_wave` .. | Wave | SINE, SAW1..5, NOISE1, NOISE2 | | | enum | wave (1..4) |
+| Module 1 .. 8 | `m1_coarse` .. | Coarse | -59 .. 59 | 0 | st | integer | DETUNE octave + note (5+2m, 6+2m); a fixed-pitch module keeps its fixed pitch |
+| Module 1 .. 8 | `m1_fine` .. | Fine | 0 .. 63 | 0 | | integer | DETUNE FINE, 1/64 semitone |
+| Vibrato | `vib_wave`, `vib_depth`, `vib_rate`, `vib_delay` | Wave, Depth, Rate, Delay | TRI / SAW UP / SAW DOWN / SQUARE; 0 .. 99 | | | enum / integer | VIBRATO (314..317) |
+| Tremolo | `trem_wave`, `trem_depth`, `trem_rate`, `trem_delay` | Wave, Depth, Rate, Delay | as vibrato | | | enum / integer | TREMOLO (318..321) |
+
+13 pages, 51 controls. The page order: Voice, Lines, Ext phase, Module 1..8, Vibrato, Tremolo.
+
+## Outputs (LV2 output ports → widget monitors, ~30 Hz) — DONE (seen live in jalv's monitors on zynthian-v5)
+What the widget and the native GUI draw: the voice as it sounds (so they follow a SysEx dump too, which the input
+ports can't), and the modules' live levels. Integers packed so a float carries them exactly (< 2^24).
+
+| Symbol | Range | What |
+|---|---|---|
+| `notes` | 0 .. 16 | notes sounding |
+| `m1_env` .. `m8_env` | 0 .. 1 | each module's envelope level now, the loudest of the notes sounding (linear) |
+| `layout` | 0 .. 524287 | bits 0-7: line A..D modes (2 bits each: 0 MIX, 1 PHASE, 2 RING); 8-10: EXT A→B, B→C, C→D; 11-18: module 1..8 on |
+| `name_1` .. `name_4` | 0 .. 2097151 | the voice name, 3 characters each (7 bits a character, the first in the top bits) |
+
+## DSP — DONE (tests pass locally and on zynthian-v5; plays there at -18 dBFS)
+- The firmware's engine (`vz_engine.h`) as it is, at 44.1 kHz, with the firmware's NORMAL-mode play: voice
+  stealing (free, else the oldest released, else the oldest), the same key again ends that note, sustain, the
+  soft knee above -6 dBFS (as `vz-editor/engine/vz_wasm.c`).
+- Other host rates: a windowed-sinc resampler from 44.1 kHz (32 taps; ~0.36 ms latency). At 44.1 kHz there is
+  none and the output is the firmware's, sample for sample.
+- The engine keeps its state in globals: it is compiled 8 times, each copy in its own namespace, and each plugin
+  instance claims one (8 instances per host process; a 9th is silent). zynthian runs each in its own jalv.
+- The engine renders 16 frames per call; MIDI takes effect at the 16-frame step it falls in (0.36 ms). The FM-1
+  renders 256 per call, so a voice with a shared (not MULTI) LFO steps that LFO more finely here: a small
+  difference, measured in the tests; every other voice is bit for bit.
+- MIDI: notes, CC64 sustain, pitch bend (× `bend`), CC120/123 all off, CC121 reset; SysEx: a voice dump (Tone Data
+  1, any channel) replaces the voice and the controls' values.
+- RT-safe: no allocation or locks in `run()`; `setState()` hands the voice to `run()` through an atomic slot.
+
+## State & presets — DONE (16 banks listed in order; a preset restores the voice, knobs and widget on zynthian-v5)
+- State `voice` (key `urn:riban:vz-riban#voice`, host-readable so it has the plugin's URI): the whole voice (336 bytes as 672 hex digits), so a preset or snapshot restores everything the
+  controls don't cover. Restoring it sets the controls' values too.
+- Presets: the 128 VZ-riban voices in 16 LV2 banks of 8, a bank a style, generated (`tools/gen_presets.py`)
+  from `assets/banks/VZ-riban-{1,2}.syx` with the style names from `tools/voices/library.py`. zynthian sorts by
+  label, so: banks "1A Pianos & EPs" .. "2H Effects", presets "A-1 IPD GRAND" .. Each preset holds the `voice`
+  state and the 50 voice controls' values (not `bend`: it is the player's).
+
+## Zynthian widget — DONE (tested on zynthian-v5, 2026-12-02)
+Half height. The voice name on top; the 4 lines as rows: line letter, its two modules as boxes (lit by their
+`mN_env`, dim when the module is off), the mode between them (+ MIX, > PHASE, × RING) and an arrow down to the
+next line when EXT PHASE joins them. Notes sounding in a corner. Everything from the outputs.
+
+## Native GUI (X11, Cairo) — AGREED (built; drawn offline by tests/gui_shot.cpp, not yet in a host)
+The same diagram as the widget, with all 51 controls below it as knobs and selectors, by page (Voice, Lines, Ext
+phase, Module 1..8, Vibrato, Tremolo).
+
+## Help page — DONE (tested on zynthian-v5)
+`zyngui/zynthian_widget_vz_riban.html`: what the widget shows, the pages of controls, editing the rest of a voice
+in VZ Editor, and that the knobs keep their old values after a SysEx dump.
+
+## Releases — AGREED
+The plugin ships in the repository's releases (tags vX.Y, with the firmware): plugin version X.Y.0. CI job `lv2`
+(Debian trixie, x86_64 and arm64, runs the tests); `vz_riban-lv2-<arch>.tar.gz` in the release and in a rolling
+`latest` prerelease from the default branch (what `package/` installs until it names a release).
+
+## Open questions
+- Sample rate: decided: the engine runs at 44.1 kHz, resampled (see DSP).
+- A memory dump (56 KB of SysEx) may not fit jalv's MIDI buffer; a voice dump (680 bytes) does.
+- Controls edited by SysEx (VZ Editor): an LV2 host owns its input ports, so the knobs keep their old values until
+  the next preset; the sound and the state follow the dump.

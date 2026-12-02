@@ -1,0 +1,359 @@
+/*
+ * VZ-riban - DSP: the VZ-riban firmware's engine (firmware/src/vz_engine.h) playing one VZ voice from MIDI.
+ *
+ * - The voice (336 bytes, docs/VZ1-DATA.md) is the plugin's state ("voice"). The controls edit its fields
+ *   (vz_voice.hpp); a voice dump (SysEx Tone Data 1, as VZ Editor sends it) replaces it whole.
+ * - The engine runs at 44.1 kHz as on the FM-1, in blocks of VZ_BLOCK frames; Resampler.hpp converts to the host's
+ *   rate. MIDI events take effect at the block they fall in.
+ * - Threads: run() (and DPF's setParameterValue before it) on the audio thread own the voice. setState() comes
+ *   from the host's thread: it leaves the voice in fPending for run() to take; getState() reads the copy run()
+ *   publishes (fShown, under a sequence count). No locks, no allocation in run().
+ *
+ * Copyright (C) 2026 riban
+ * License: GPL-3.0-only
+ */
+
+#include "DistrhoPlugin.hpp"
+#include "ParamDefs.hpp"
+#include "vz_voice.hpp"
+#include "vz_slots.hpp"
+#include "Resampler.hpp"
+
+#include "vz_bank_init.h"   // firmware/gen: VZ_BANK_INIT_VOICE[0] is the INIT voice (the controls' defaults)
+
+#include <atomic>
+#include <cstring>
+
+START_NAMESPACE_DISTRHO
+
+static constexpr double kEngineRate = 44100.0;
+
+class VZRibanPlugin : public Plugin
+{
+public:
+    VZRibanPlugin()
+        : Plugin(kParamCount, 0, 1)  // parameters, programs, states (the voice)
+    {
+        for (uint32_t i = 0; i < kParamCount; ++i)
+            fValues[i] = kParams[i].def;
+        std::memcpy(fVoice, VZ_BANK_INIT_VOICE[0], kVoiceLen);
+        std::memcpy(fShown, fVoice, kVoiceLen);
+        fSlot = vzSlotClaim();
+        fEngine = fSlot >= 0 ? kVZSlotApi[fSlot] : nullptr;
+        loadVoice();
+        sampleRateChanged(getSampleRate());
+    }
+
+    ~VZRibanPlugin() override
+    {
+        vzSlotRelease(fSlot);
+    }
+
+protected:
+    // ----------------------------------------------------------------------------------------------------------------
+    // Information
+
+    const char* getLabel() const override { return "vz_riban"; }
+    const char* getDescription() const override { return "A Casio VZ-1 / VZ-10M compatible iPD voice synthesizer"; }
+    const char* getMaker() const override { return "riban"; }
+    const char* getHomePage() const override { return "https://github.com/riban-bw/VZ-riban"; }
+    const char* getLicense() const override { return "GPL-3.0-only"; }
+    uint32_t getVersion() const override { return d_version(0, 2, 0); }   // the release it ships in (tag v0.2)
+
+    // ----------------------------------------------------------------------------------------------------------------
+    // Ports, parameters and groups (from ParamDefs.hpp)
+
+    void initPortGroup(const uint32_t groupId, PortGroup& portGroup) override
+    {
+        if (groupId < kGroupCount)
+        {
+            portGroup.name = kGroups[groupId].name;
+            portGroup.symbol = kGroups[groupId].symbol;
+        }
+    }
+
+    void initParameter(const uint32_t index, Parameter& parameter) override
+    {
+        if (index >= kParamCount)
+            return;
+        const ParamDef& p(kParams[index]);
+        if (p.designation != kParameterDesignationNull)
+            parameter.initDesignation(p.designation);
+        parameter.hints = p.hints;
+        parameter.name = p.name;
+        parameter.symbol = p.symbol;
+        parameter.unit = p.unit;
+        parameter.ranges.min = p.min;
+        parameter.ranges.max = p.max;
+        parameter.ranges.def = p.def;
+        parameter.groupId = p.group >= 0 ? static_cast<uint32_t>(p.group) : kPortGroupNone;
+        if (p.enumCount > 0)
+        {
+            ParameterEnumerationValue* const values = new ParameterEnumerationValue[p.enumCount];
+            for (uint32_t i = 0; i < p.enumCount; ++i)
+            {
+                values[i].label = p.enumLabels[i];
+                values[i].value = p.min + i;
+            }
+            parameter.enumValues.count = p.enumCount;
+            parameter.enumValues.restrictedMode = true;
+            parameter.enumValues.values = values;
+        }
+    }
+
+    float getParameterValue(const uint32_t index) const override
+    {
+        return index < kParamCount ? fValues[index] : 0.0f;
+    }
+
+    // The host changed a control (audio thread, before run()): it edits that field of the voice
+    void setParameterValue(const uint32_t index, const float value) override
+    {
+        if (index >= kParamCount || (kParams[index].hints & kParameterIsOutput) != 0)
+            return;
+        fValues[index] = value;
+        if (index == kParamBend)
+            applyBend();
+        else if (vzv::set(fVoice, index, value))
+            fVoiceChanged = true;
+    }
+
+    // ----------------------------------------------------------------------------------------------------------------
+    // State: the whole voice, as 672 hex digits
+
+    void initState(const uint32_t index, State& state) override
+    {
+        if (index != 0)
+            return;
+        char hex[2 * kVoiceLen + 1];
+        vzv::toHex(VZ_BANK_INIT_VOICE[0], hex);
+        state.key = "voice";
+        state.label = "Voice";
+        state.description = "The VZ voice (336 bytes as hex, docs/VZ1-DATA.md)";
+        state.defaultValue = hex;
+        state.hints = kStateIsHostReadable | kStateIsOnlyForDSP;   // its key: urn:riban:vz-riban#voice
+    }
+
+    void setState(const char* const key, const char* const value) override
+    {
+        if (std::strcmp(key, "voice") != 0)
+            return;
+        uint8_t v[kVoiceLen];
+        if (!vzv::fromHex(value, v))
+            return;
+        // 0 free, 1 being written, 2 ready for run(), 3 being read by run()
+        for (int tries = 0; tries < 100000; ++tries)
+        {
+            int expected = 0;
+            if (fPendingState.compare_exchange_weak(expected, 1))
+                break;
+            expected = 2;
+            if (fPendingState.compare_exchange_weak(expected, 1))
+                break;
+        }
+        if (fPendingState.load() != 1)
+            return;
+        std::memcpy(fPending, v, kVoiceLen);
+        fPendingState.store(2);
+        if (!fActive)
+            takePending();   // not running: apply it now (no run() to race with)
+    }
+
+    String getState(const char* const key) const override
+    {
+        if (std::strcmp(key, "voice") != 0)
+            return String();
+        uint8_t v[kVoiceLen];
+        for (;;)
+        {
+            const uint32_t s1 = fShownSeq.load(std::memory_order_acquire);
+            if (s1 & 1u)
+                continue;
+            std::memcpy(v, fShown, kVoiceLen);
+            std::atomic_thread_fence(std::memory_order_acquire);
+            if (fShownSeq.load(std::memory_order_relaxed) == s1)
+                break;
+        }
+        char hex[2 * kVoiceLen + 1];
+        vzv::toHex(v, hex);
+        return String(hex);
+    }
+
+    // ----------------------------------------------------------------------------------------------------------------
+    // Processing
+
+    void sampleRateChanged(const double sampleRate) override
+    {
+        fResampler.setRates(kEngineRate, sampleRate);
+    }
+
+    void activate() override
+    {
+        fResampler.reset();
+        fBlockPos = VZ_BLOCK;
+        if (fEngine != nullptr)
+            fEngine->allOff();
+        fActive = true;
+    }
+
+    void deactivate() override
+    {
+        fActive = false;
+    }
+
+    void run(const float**, float** const outputs, const uint32_t frames, const MidiEvent* const midiEvents,
+             const uint32_t midiEventCount) override
+    {
+        float* const out = outputs[0];
+        if (fEngine == nullptr)   // more instances in this process than engine slots
+        {
+            std::memset(out, 0, sizeof(float) * frames);
+            return;
+        }
+        takePending();
+        if (fVoiceChanged)
+            loadVoice();
+
+        auto engineSample = [this]() -> float {
+            if (fBlockPos >= VZ_BLOCK)
+            {
+                fEngine->render(fBlock);
+                fBlockPos = 0;
+            }
+            return fBlock[fBlockPos++];
+        };
+
+        uint32_t ev = 0;
+        for (uint32_t i = 0; i < frames; ++i)
+        {
+            while (ev < midiEventCount && midiEvents[ev].frame <= i)
+                midi(midiEvents[ev++]);
+            out[i] = fResampler.next(engineSample);
+        }
+        while (ev < midiEventCount)
+            midi(midiEvents[ev++]);
+
+        // outputs: what the widget and the GUI draw
+        float lvl[8];
+        fEngine->levels(lvl);
+        for (uint32_t m = 0; m < 8; ++m)
+            fValues[kParamM1Env + m] = lvl[m];
+        fValues[kParamNotes] = static_cast<float>(fEngine->active());
+    }
+
+private:
+    void midi(const MidiEvent& e)
+    {
+        const uint8_t* const d = e.size > MidiEvent::kDataSize ? e.dataExt : e.data;
+        if (d == nullptr || e.size == 0)
+            return;
+        if (d[0] == 0xF0)
+        {
+            uint8_t v[kVoiceLen];
+            if (vzv::parseVoiceDump(d, e.size, v))
+            {
+                std::memcpy(fVoice, v, kVoiceLen);
+                loadVoice();   // now: a note right after it plays it
+                syncParams();
+            }
+            return;
+        }
+        const uint8_t status = d[0] & 0xF0;
+        switch (status)
+        {
+        case 0x90:
+            if (e.size >= 3)
+                fEngine->noteOn(d[1] & 0x7F, d[2] & 0x7F);
+            break;
+        case 0x80:
+            if (e.size >= 3)
+                fEngine->noteOff(d[1] & 0x7F);
+            break;
+        case 0xB0:
+            if (e.size < 3)
+                break;
+            switch (d[1])
+            {
+            case 64: fEngine->sustain(d[2] >= 64); break;
+            case 120: case 123: fEngine->allOff(); break;
+            case 121: fBendNorm = 0.0f; applyBend(); fEngine->sustain(0); break;
+            default: break;
+            }
+            break;
+        case 0xE0:
+            if (e.size >= 3)
+            {
+                const int raw = (d[1] & 0x7F) | ((d[2] & 0x7F) << 7);
+                fBendNorm = static_cast<float>(raw - 8192) / 8192.0f;
+                applyBend();
+            }
+            break;
+        default:
+            break;
+        }
+    }
+
+    void applyBend()
+    {
+        if (fEngine != nullptr)
+            fEngine->bend(static_cast<int32_t>(fBendNorm * fValues[kParamBend] * 4096.0f));
+    }
+
+    void takePending()
+    {
+        int expected = 2;
+        if (!fPendingState.compare_exchange_strong(expected, 3))
+            return;
+        std::memcpy(fVoice, fPending, kVoiceLen);
+        fPendingState.store(0);
+        loadVoice();
+        syncParams();
+    }
+
+    // A whole new voice: the controls show its values (the host reads them back with getParameterValue)
+    void syncParams()
+    {
+        for (uint32_t i = 0; i < vzv::kNumInputs; ++i)
+            if (i != kParamBend)
+                fValues[i] = vzv::get(fVoice, i);
+    }
+
+    // The voice changed: the engine takes it, and getState() sees it
+    void loadVoice()
+    {
+        fVoiceChanged = false;
+        if (fEngine != nullptr)
+            fEngine->load(fVoice);
+        fValues[kParamLayout] = static_cast<float>(vzv::layout(fVoice));
+        for (uint32_t i = 0; i < 4; ++i)
+            fValues[kParamName1 + i] = static_cast<float>(vzv::namePart(fVoice, i));
+        fShownSeq.fetch_add(1, std::memory_order_acq_rel);
+        std::memcpy(fShown, fVoice, kVoiceLen);
+        fShownSeq.fetch_add(1, std::memory_order_release);
+    }
+
+    float fValues[kParamCount];
+    uint8_t fVoice[kVoiceLen];            // the voice: audio thread
+    bool fVoiceChanged = false;
+    uint8_t fPending[kVoiceLen];          // from setState()
+    std::atomic<int> fPendingState{0};
+    uint8_t fShown[kVoiceLen];            // for getState()
+    std::atomic<uint32_t> fShownSeq{0};
+    bool fActive = false;
+
+    int fSlot = -1;
+    const VZSlotApi* fEngine = nullptr;
+    float fBlock[VZ_BLOCK] = {};
+    uint32_t fBlockPos = VZ_BLOCK;
+    Resampler fResampler;
+    float fBendNorm = 0.0f;
+
+    DISTRHO_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(VZRibanPlugin)
+};
+
+Plugin* createPlugin()
+{
+    return new VZRibanPlugin();
+}
+
+END_NAMESPACE_DISTRHO
