@@ -152,7 +152,7 @@ int main(int argc, char **argv)
     info(b);
     CHECK(strstr(b, "COMBINATION") != NULL, "MODE: %s", b);
 
-    sysex_file(syx);                            /* a whole VZ memory (voices and operations) into INTERNAL */
+    sysex_file(syx);                            /* a whole VZ memory into INTERNAL           */
     run(3000);
     ppm("loaded");
     CHECK(core->flash_sync() == 1, "flash_sync");

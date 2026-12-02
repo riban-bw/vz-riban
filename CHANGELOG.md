@@ -10,6 +10,8 @@ below whose heading is the version. Identity: FM-1_95Y for release 0.Y. Dinghy's
 - 128 original voices in two memories, `assets/banks/VZ-riban-1.syx` and `-2.syx`: 16 banks of 8 (pianos,
   organs, strings, brass, woodwinds, plucked, mallets, bells, bass, synth bass, leads, pads, ethereal, choir,
   percussion, effects). GPL like the rest; made and checked by `tools/voices/` (docs/VOICES.md).
+- The built-in PRESET and CARD banks are now these voices (with INIT operations) instead of Casio's ROM card voices,
+  which are no longer in the repository.
 - Tremolo was about 6 times too shallow: at depth 99 and AMP SENS 7 it now dips about 18 dB, as intended, not 2.8.
 - A module's phase now runs on while it is silent, as the VZ's counters do. Before, a modulator and its carrier
   that became audible at different times kept the phase offset between them, so the same voice could sound different

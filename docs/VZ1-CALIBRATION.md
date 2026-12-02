@@ -6,7 +6,7 @@ the code. A recording of a real VZ-1 settles any of them.
 
 | What | Now | Where |
 | --- | --- | --- |
-| The factory PRESET bank | an INIT bank stands in: the VZ-1's own 64 presets as a .syx are needed | `tools/syx2bank.py` → `firmware/gen/vz_bank_preset.h` |
+| The factory PRESET bank | the VZ-riban voices stand in (docs/VOICES.md); Casio's 64 presets are not included | `tools/syx2bank.py` → `firmware/gen/vz_bank_preset.h` |
 | The order of the 9 KEY ASSIGN values (operation byte 0) | `1+2, 1/2, 1+2+3+4, 1+2/3+4, 1/3, 1/3+4, 1+2/3, 1+2+3/4, 1/2/3/4` | `KA[]` in `vz1.c` |
 | EXT PHASE bit order | bit 0 = A→B (VZEdit's; it fits the real dumps best) | `vz_decode` |
 | The saw waves SAW1..5 | phase-distorted sines with knees 0.30, 0.20, 0.12, 0.07, 0.035 | `KNEE` in `tools/gen_vz_tables.py` |

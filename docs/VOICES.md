@@ -1,7 +1,8 @@
 # The original voices
 
 128 voices made for this firmware, in two memories of 64 voices. Each memory has 8 banks (A..H) of 8 voices, and each
-bank has a style. They are new: each one is built from the code in `tools/voices/library.py`, not copied or changed
+bank has a style. They are the firmware's built-in banks: memory 1 is PRESET, memory 2 the CARD a new unit
+starts with. They are new: each one is built from the code in `tools/voices/library.py`, not copied or changed
 from Casio's voices or anyone else's. Like the rest of this repository they are GPL-3.0-only (see
 [LICENSING.md](../LICENSING.md)).
 
@@ -17,8 +18,8 @@ Each file is a whole memory (64 voices) as MENU 3-02 SAVE sends one, with no ope
 * **VZ Editor:** OPEN the file, then SEND VOICES. MENU 3-01's INTERNAL protect must be OFF. The library also lets you
   hear any voice first with SOUND on.
 * **Any SysEx sender:** on the synth choose MENU 3-02 LOAD / MIDI, then send the file.
-* **Built in:** `python3 tools/syx2bank.py assets/banks/VZ-riban-1.syx preset` (and `-2.syx card`) makes them
-  the PRESET and CARD banks in place of Casio's, with INIT operations; then build as usual.
+* **Built in:** they already are. After changing them, `python3 tools/syx2bank.py assets/banks/VZ-riban-1.syx preset`
+  and `python3 tools/syx2bank.py assets/banks/VZ-riban-2.syx card` remake the banks (with INIT operations).
 
 ## The banks
 
