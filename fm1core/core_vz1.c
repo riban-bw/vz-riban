@@ -135,4 +135,148 @@ static void fm1core_dg_info(char *buf, uint32_t n)
     snprintf(buf, n, "%s, %s%s%s", MODE_NAME[sys.mode], ui.page == PG_MENU ? "menu" : "play", v[0] ? ", " : "", v);
 }
 
+/* ---- the knob map (fm1core.h ABI 4: params, param_epoch, knob_target): what each knob sets on the screen showing
+ * now, with its range, so a host can show it as a value (FM1Player on Zynthian: an absolute controller, a MIDI knob
+ * with its LED ring). It follows ui_poll (vz_ui.h): a knob that sets a value there is that value here; a knob that
+ * navigates (the function, the voice list, two steps on, a WRITE toggle) is -1 (the host turns it as before).
+ * The entries are knob targets only (FM1P_HIDDEN); their ranges and names are rewritten for the screen at each
+ * param_epoch(), which moves when what any knob sets has changed. get / set run on the clock's thread, between
+ * device milliseconds (outside the firmware's main loop), and do what the knob would. */
+enum { VK_CUR, VK_PRM, VK_MOD, VK_PART, VK_COMBI, VK_CH, VK_POLY, VK_LEVEL, VK_WNUM, VK_CDEST, VK_N };
+static prm_t vk_p[32];
+static char vk_prm_name[24];
+static uint32_t vk_menu(void)                  /* the menu's parameters (as ui_poll's), their count; 0: none */
+{
+    if (ui.page != PG_MENU || !fn_ok(ui.menu, ui.fn[ui.menu]))
+        return 0;
+    return fn_params(vk_p);
+}
+static prm_t vk_q(uint32_t n) { return vk_p[ui.cur < n ? ui.cur : n - 1u]; }
+static int32_t vk_clamp(int32_t v, int32_t lo, int32_t hi) { return v < lo ? lo : v > hi ? hi : v; }
+static uint32_t vk_poly_max(void)              /* POLY: areas 1-4 and 5-8 share 8 notes each */
+{
+    uint32_t g = ui.part & 4u, sum = 0, i;
+    for (i = g; i < g + 4u; i++) if (i != ui.part) sum += sys.area[i].poly;
+    return sum > 8u ? 0u : 8u - sum;
+}
+static int32_t vk_get_cur(void) { return ui.cur; }
+static void vk_set_cur(int32_t v)
+{
+    uint32_t n = vk_menu();
+    if (n) { ui.cur = (uint8_t)vk_clamp(v, 0, (int32_t)n - 1); ui.dirty = 1; }
+}
+static int32_t vk_get_prm(void)
+{
+    uint32_t n = vk_menu();
+    int32_t lo, hi;
+    if (!n) return 0;
+    prm_range(vk_q(n), &lo, &hi);
+    return vk_clamp(prm_get(vk_q(n)), lo, hi);   /* (CONT NO. 0 shows as 11, a HARMONIC below the note as 1) */
+}
+static void vk_set_prm(int32_t v)
+{
+    uint32_t n = vk_menu();
+    int32_t lo, hi;
+    if (!n) return;
+    prm_range(vk_q(n), &lo, &hi);
+    prm_set(vk_q(n), vk_clamp(v, lo, hi));
+    ui.dirty = 1;
+}
+static int32_t vk_get_mod(void) { return ui.mod; }
+static void vk_set_mod(int32_t v) { ui.mod = (uint8_t)vk_clamp(v, 0, 7); ui.dirty = 1; }
+static int32_t vk_get_part(void) { return ui.part; }
+static void vk_set_part(int32_t v) { ui.part = (uint8_t)vk_clamp(v, 0, sys.mode == MODE_MULTI ? 7 : 3); ui.dirty = 1; }
+static int32_t vk_get_combi(void) { return sys.combi[0]; }
+static void vk_set_combi(int32_t v)
+{
+    sys.combi[0] = (uint8_t)vk_clamp(v, 0, 8);
+    perf_setup(); dirty_sys = 1; t_dirty = fm1_ms; ui.dirty = 1;
+}
+static int32_t vk_get_ch(void) { return sys.area[ui.part & 7u].ch; }
+static void vk_set_ch(int32_t v)
+{
+    vz_area_t *a = &sys.area[ui.part & 7u];
+    a->ch = (uint8_t)vk_clamp(v, 0, 15); pc[ui.part & 7u].ch = a->ch;
+    dirty_sys = 1; t_dirty = fm1_ms; ui.dirty = 1;
+}
+static int32_t vk_get_poly(void) { return sys.area[ui.part & 7u].poly; }
+static void vk_set_poly(int32_t v)
+{
+    vz_area_t *a = &sys.area[ui.part & 7u];
+    a->poly = (uint8_t)vk_clamp(v, 0, (int32_t)vk_poly_max()); pc[ui.part & 7u].poly = a->poly; pc[ui.part & 7u].on = a->poly > 0u;
+    dirty_sys = 1; t_dirty = fm1_ms; ui.dirty = 1;
+}
+static int32_t vk_get_level(void) { return sys.area[ui.part & 7u].level; }
+static void vk_set_level(int32_t v)
+{
+    sys.area[ui.part & 7u].level = (uint8_t)vk_clamp(v, 0, 99);
+    dirty_sys = 1; t_dirty = fm1_ms; ui.dirty = 1;
+}
+static int32_t vk_get_wnum(void) { return ui.w_num; }
+static void vk_set_wnum(int32_t v) { ui.w_num = (uint8_t)vk_clamp(v, 0, 63); ui.dirty = 1; }
+static int32_t vk_get_cdest(void) { return ui.c_dest; }
+static void vk_set_cdest(int32_t v) { ui.c_dest = (uint8_t)vk_clamp(v, 0, 8); ui.dirty = 1; }
+
+#define VK(nm, lo, hi, g, st) {.name = nm, .min = lo, .max = hi, .def = lo, .unit = "", .get = g, .set = st, .flags = FM1P_HIDDEN}
+fm1param_t fm1core_vz_params[VK_N] = {
+    VK("Cursor", 0, 0, vk_get_cur, vk_set_cur), VK("Value", 0, 0, vk_get_prm, vk_set_prm),
+    VK("Module", 0, 7, vk_get_mod, vk_set_mod), VK("Part", 0, 3, vk_get_part, vk_set_part),
+    VK("Combination", 0, 8, vk_get_combi, vk_set_combi), VK("MIDI Ch", 0, 15, vk_get_ch, vk_set_ch),
+    VK("Poly", 0, 8, vk_get_poly, vk_set_poly), VK("Level", 0, 99, vk_get_level, vk_set_level),
+    VK("Write To", 0, 63, vk_get_wnum, vk_set_wnum), VK("Copy To", 0, 8, vk_get_cdest, vk_set_cdest),
+};
+const uint32_t fm1core_vz_nparams = VK_N;
+
+uint32_t fm1core_vz_param_epoch(void)
+{
+    static uint32_t epoch = 1, sig_last;
+    uint32_t n = vk_menu(), sig;
+    int32_t lo = 0, hi = 0;
+    if (n) {
+        prm_range(vk_q(n), &lo, &hi);
+        prm_label(vk_q(n), vk_prm_name);
+    }
+    fm1core_vz_params[VK_CUR].max = n ? (int32_t)n - 1 : 0;
+    fm1core_vz_params[VK_PRM].min = lo;
+    fm1core_vz_params[VK_PRM].max = hi;
+    fm1core_vz_params[VK_PRM].name = n ? vk_prm_name : "Value";
+    fm1core_vz_params[VK_PART].max = sys.mode == MODE_MULTI ? 7 : 3;
+    fm1core_vz_params[VK_POLY].max = (int32_t)vk_poly_max();
+    sig = ui.page | ui.menu << 3 | (uint32_t)ui.fn[ui.menu & 3u] << 5 | (uint32_t)sys.mode << 10 | ui.cur << 12 | (ui.part & 7u) << 17
+        | (ui.mod & 7u) << 20 | n << 23;
+    sig ^= (uint32_t)(lo + 128) << 1 ^ (uint32_t)hi << 9 ^ (uint32_t)vk_poly_max() << 27;
+    if (sig != sig_last) { sig_last = sig; epoch++; }
+    return epoch;
+}
+
+int32_t fm1core_vz_knob_target(int role)
+{
+    const uint32_t m = sys.mode;
+    uint32_t n;
+    int32_t lo, hi;
+    switch (ui.page) {
+    case PG_PLAY:
+        if (m == MODE_COMBI) return role == FM1P_E_ALGO ? VK_COMBI : role == FM1P_E_SELECT ? VK_PART : -1;
+        if (m == MODE_MULTI) return role == FM1P_E_SELECT ? VK_PART : role == FM1P_E_K2 ? VK_CH : role == FM1P_E_K3 ? VK_POLY
+                                    : role == FM1P_E_K4 ? VK_LEVEL : -1;
+        return -1;
+    case PG_WRITE:
+        return role == FM1P_E_PRESETS || role == FM1P_E_K1 ? VK_WNUM : -1;
+    case PG_COPY:
+        return role == FM1P_E_K2 ? VK_CDEST : -1;
+    case PG_MENU:
+        if (role == FM1P_E_K2) return ui.menu == 1u ? VK_MOD : m == MODE_COMBI || m == MODE_MULTI ? VK_PART : -1;
+        if (role == FM1P_E_PRESETS) return ui.menu == 1u && m == MODE_COMBI ? VK_PART : -1;
+        if (!(n = vk_menu())) return -1;
+        if (role == FM1P_E_SELECT) return n > 1u ? VK_CUR : -1;
+        if (role == FM1P_E_K1 || role == FM1P_E_K4) {
+            prm_range(vk_q(n), &lo, &hi);
+            return hi > lo ? VK_PRM : -1;
+        }
+        return -1;
+    default:
+        return -1;
+    }
+}
+
 #include "dinghy_glue.h"
