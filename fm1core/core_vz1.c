@@ -217,13 +217,56 @@ static void vk_set_wnum(int32_t v) { ui.w_num = (uint8_t)vk_clamp(v, 0, 63); ui.
 static int32_t vk_get_cdest(void) { return ui.c_dest; }
 static void vk_set_cdest(int32_t v) { ui.c_dest = (uint8_t)vk_clamp(v, 0, 8); ui.dirty = 1; }
 
-#define VK(nm, lo, hi, g, st) {.name = nm, .min = lo, .max = hi, .def = lo, .unit = "", .get = g, .set = st, .flags = FM1P_HIDDEN}
+/* text(): each value as the LCD shows it (vz_ui.h's prm_text, draw_play, draw_page), for a host that shows the knob's
+ * values (FM1Player: the controller's labels). Into a buffer of the LCD's width, then cut to n. */
+static void vk_out(const char *s, char *b, uint32_t n)
+{
+    uint32_t i = 0;
+    while (*s == ' ') s++;                      /* (put_u pads to its digits with spaces) */
+    if (!n) return;
+    for (; s[i] && i + 1u < n; i++) b[i] = s[i];
+    b[i] = 0;
+}
+static void vk_t_cur(int32_t v, char *b, uint32_t n)        /* the parameter at that cursor position: its label */
+{
+    char s[40] = "";
+    uint32_t c = vk_menu();
+    if (c && v >= 0 && (uint32_t)v < c) prm_label(vk_p[v], s);
+    vk_out(s, b, n);
+}
+static void vk_t_prm(int32_t v, char *b, uint32_t n)
+{
+    char s[40] = "";
+    uint32_t c = vk_menu();
+    if (c) prm_text(vk_q(c), v, s);
+    vk_out(s, b, n);
+}
+static void vk_t_mod(int32_t v, char *b, uint32_t n) { char s[4] = {'M', (char)('1' + (v & 7)), 0}; vk_out(s, b, n); }
+static void vk_t_part(int32_t v, char *b, uint32_t n)
+{
+    char s[12], *q = put(s, sys.mode == MODE_MULTI ? "AREA " : "PATCH ");
+    *q++ = (char)('1' + (v & 7)); *q = 0;
+    vk_out(s, b, n);
+}
+static void vk_t_combi(int32_t v, char *b, uint32_t n) { vk_out(KA[v >= 0 && v <= 8 ? v : 0].name, b, n); }
+static void vk_t_num1(int32_t v, char *b, uint32_t n) { char s[8]; put_u(s, (uint32_t)(v + 1), 2); vk_out(s, b, n); }
+static void vk_t_num(int32_t v, char *b, uint32_t n) { char s[8]; put_u(s, (uint32_t)(v < 0 ? 0 : v), 2); vk_out(s, b, n); }
+static void vk_t_wnum(int32_t v, char *b, uint32_t n) { char s[16]; put_voice(s, ui.w_bank, (uint32_t)v & 63u); vk_out(s, b, n); }
+static void vk_t_cdest(int32_t v, char *b, uint32_t n)
+{
+    char s[12] = {'M', (char)('1' + (v & 7)), 0};
+    vk_out(v >= 8 ? "INITIALIZE" : s, b, n);
+}
+
+#define VK(nm, lo, hi, g, st, tx) {.name = nm, .min = lo, .max = hi, .def = lo, .unit = "", .get = g, .set = st, \
+                                   .text = tx, .flags = FM1P_HIDDEN}
 fm1param_t fm1core_vz_params[VK_N] = {
-    VK("Cursor", 0, 0, vk_get_cur, vk_set_cur), VK("Value", 0, 0, vk_get_prm, vk_set_prm),
-    VK("Module", 0, 7, vk_get_mod, vk_set_mod), VK("Part", 0, 3, vk_get_part, vk_set_part),
-    VK("Combination", 0, 8, vk_get_combi, vk_set_combi), VK("MIDI Ch", 0, 15, vk_get_ch, vk_set_ch),
-    VK("Poly", 0, 8, vk_get_poly, vk_set_poly), VK("Level", 0, 99, vk_get_level, vk_set_level),
-    VK("Write To", 0, 63, vk_get_wnum, vk_set_wnum), VK("Copy To", 0, 8, vk_get_cdest, vk_set_cdest),
+    VK("Cursor", 0, 0, vk_get_cur, vk_set_cur, vk_t_cur), VK("Value", 0, 0, vk_get_prm, vk_set_prm, vk_t_prm),
+    VK("Module", 0, 7, vk_get_mod, vk_set_mod, vk_t_mod), VK("Part", 0, 3, vk_get_part, vk_set_part, vk_t_part),
+    VK("Combination", 0, 8, vk_get_combi, vk_set_combi, vk_t_combi),
+    VK("MIDI Ch", 0, 15, vk_get_ch, vk_set_ch, vk_t_num1),
+    VK("Poly", 0, 8, vk_get_poly, vk_set_poly, vk_t_num), VK("Level", 0, 99, vk_get_level, vk_set_level, vk_t_num),
+    VK("Write To", 0, 63, vk_get_wnum, vk_set_wnum, vk_t_wnum), VK("Copy To", 0, 8, vk_get_cdest, vk_set_cdest, vk_t_cdest),
 };
 const uint32_t fm1core_vz_nparams = VK_N;
 

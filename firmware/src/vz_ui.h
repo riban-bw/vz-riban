@@ -505,9 +505,8 @@ static void prm_label(prm_t p, char *s)
     }
 }
 
-static void prm_value(prm_t p, char *s)
+static void prm_text(prm_t p, int32_t x, char *s)   /* the value x of p as the LCD shows it (prm_value: its own) */
 {
-    int32_t x = prm_get(p);
     char *q = s;
     *s = 0;
     switch (p.kind) {
@@ -541,6 +540,8 @@ static void prm_value(prm_t p, char *s)
     default: put_u(s, (uint32_t)(x < 0 ? 0 : x), 2); break;
     }
 }
+
+static void prm_value(prm_t p, char *s) { prm_text(p, prm_get(p), s); }
 
 static void ui_draw_now(void);
 
