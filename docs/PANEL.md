@@ -22,11 +22,11 @@ The FM-1 has other buttons than the VZ-1, so each VZ-1 key has a place:
 | **OCT- and OCT+ together** | COMPARE/RECALL | play the voice as it was before editing; again: back to the edit |
 | **ALGORITHM** | MENU + function number | the function (skips those the mode does not have); COMBINATION play: KEY ASSIGN |
 | **SELECT** | cursor | the parameter in the function; COMBINATION / MULTI play: the patch / area |
-| **KNOB 1** | VALUE | the value (MULTI play: the area's voice) |
-| **KNOB 2** | module / patch | MENU 1: M1..M8; MENU 2: patch 1..4 or area 1..8 (MULTI play: the area's channel) |
-| **KNOB 3** | step | two parameters on: the next envelope step / key follow point (MULTI play: POLY) |
-| **KNOB 4** | VALUE ×10 | (MULTI play: the area's level) |
-| **PRESETS** | the voice number | PLAY: the next / previous voice (or operation); COMBINATION menu 1: the patch edited |
+| **KNOB 1** | VALUE | the parameter at the cursor (MULTI play: the area's voice) |
+| **KNOB 2** | VALUE | the parameter after the cursor (MULTI play: the area's channel) |
+| **KNOB 3** | VALUE | the second parameter after the cursor (MULTI play: POLY) |
+| **KNOB 4** | VALUE | the third parameter after the cursor (MULTI play: the area's level) |
+| **PRESETS** | the voice number / module | PLAY: the next / previous voice (or operation); MENU 1: the module M1..M8; MENU 2: the patch 1..4 or area 1..8 |
 | **the keys** | keyboard | at KEY VELOCITY (MENU 3-08), also sent on the SEND channel |
 
 The FM-1's keys have no velocity, so the firmware adds **MENU 3-08 FM-1 KEYS**: KEY VELOCITY (1..127) and the
@@ -53,7 +53,7 @@ the 8 modules (lit: on; the one being edited inverted) and what the knobs do on 
 
 | | | |
 | --- | --- | --- |
-| 00 LINE | INT LINE (MIX / RING / PHASE), EXT PHASE | per line: KNOB 2 picks the line by its modules |
+| 00 LINE | INT LINE (MIX / RING / PHASE), EXT PHASE | per line: PRESETS picks the line by its modules |
 | 01 WAVE FORM | SINE, SAW1..5, NOISE1, NOISE2 | per module |
 | 02 DETUNE | PITCH FIX; HARMONIC or OCTAVE / NOTE / FINE, polarity; RANGE (fixed) | per module |
 | 03 DCO ENVELOPE | 8 steps of RATE and LEVEL (−63..63), SUSTAIN (ARP), END (SEQ) | the pitch envelope |

@@ -138,20 +138,22 @@ static void fm1core_dg_info(char *buf, uint32_t n)
 /* ---- the knob map (fm1core.h ABI 4: params, param_epoch, knob_target): what each knob sets on the screen showing
  * now, with its range, so a host can show it as a value (FM1Player on Zynthian: an absolute controller, a MIDI knob
  * with its LED ring). It follows ui_poll (vz_ui.h): a knob that sets a value there is that value here; a knob that
- * navigates (the function, the voice list, two steps on, a WRITE toggle) is -1 (the host turns it as before).
+ * navigates (the function, the voice list, a WRITE toggle) is -1 (the host turns it as before).
  * The entries are knob targets only (FM1P_HIDDEN); their ranges and names are rewritten for the screen at each
  * param_epoch(), which moves when what any knob sets has changed. get / set run on the clock's thread, between
  * device milliseconds (outside the firmware's main loop), and do what the knob would. */
-enum { VK_CUR, VK_PRM, VK_MOD, VK_PART, VK_COMBI, VK_CH, VK_POLY, VK_LEVEL, VK_WNUM, VK_CDEST, VK_N };
+enum { VK_CUR, VK_PRM, VK_PRM1, VK_PRM2, VK_PRM3, VK_MOD, VK_PART, VK_COMBI, VK_CH, VK_POLY, VK_LEVEL, VK_WNUM, VK_CDEST, VK_N };
 static prm_t vk_p[32];
-static char vk_prm_name[24];
+static char vk_prm_name[4][24];
 static uint32_t vk_menu(void)                  /* the menu's parameters (as ui_poll's), their count; 0: none */
 {
     if (ui.page != PG_MENU || !fn_ok(ui.menu, ui.fn[ui.menu]))
         return 0;
     return fn_params(vk_p);
 }
-static prm_t vk_q(uint32_t n) { return vk_p[ui.cur < n ? ui.cur : n - 1u]; }
+static uint32_t vk_cur(uint32_t n) { return ui.cur < n ? ui.cur : n - 1u; }
+static prm_t vk_q(uint32_t n) { return vk_p[vk_cur(n)]; }
+static int vk_has(uint32_t n, uint32_t k) { return n && vk_cur(n) + k < n; }   /* KNOB k+1 has a parameter */
 static int32_t vk_clamp(int32_t v, int32_t lo, int32_t hi) { return v < lo ? lo : v > hi ? hi : v; }
 static uint32_t vk_poly_max(void)              /* POLY: areas 1-4 and 5-8 share 8 notes each */
 {
@@ -165,23 +167,31 @@ static void vk_set_cur(int32_t v)
     uint32_t n = vk_menu();
     if (n) { ui.cur = (uint8_t)vk_clamp(v, 0, (int32_t)n - 1); ui.dirty = 1; }
 }
-static int32_t vk_get_prm(void)
+static int32_t vk_get_prm_k(uint32_t k)        /* KNOB k+1: the parameter k on from the cursor */
 {
     uint32_t n = vk_menu();
     int32_t lo, hi;
-    if (!n) return 0;
-    prm_range(vk_q(n), &lo, &hi);
-    return vk_clamp(prm_get(vk_q(n)), lo, hi);   /* (CONT NO. 0 shows as 11, a HARMONIC below the note as 1) */
+    if (!vk_has(n, k)) return 0;
+    prm_range(vk_p[vk_cur(n) + k], &lo, &hi);
+    return vk_clamp(prm_get(vk_p[vk_cur(n) + k]), lo, hi);   /* (CONT NO. 0 shows as 11, a HARMONIC below the note as 1) */
 }
-static void vk_set_prm(int32_t v)
+static void vk_set_prm_k(uint32_t k, int32_t v)
 {
     uint32_t n = vk_menu();
     int32_t lo, hi;
-    if (!n) return;
-    prm_range(vk_q(n), &lo, &hi);
-    prm_set(vk_q(n), vk_clamp(v, lo, hi));
+    if (!vk_has(n, k)) return;
+    prm_range(vk_p[vk_cur(n) + k], &lo, &hi);
+    prm_set(vk_p[vk_cur(n) + k], vk_clamp(v, lo, hi));
     ui.dirty = 1;
 }
+static int32_t vk_get_prm(void) { return vk_get_prm_k(0); }
+static int32_t vk_get_prm1(void) { return vk_get_prm_k(1); }
+static int32_t vk_get_prm2(void) { return vk_get_prm_k(2); }
+static int32_t vk_get_prm3(void) { return vk_get_prm_k(3); }
+static void vk_set_prm(int32_t v) { vk_set_prm_k(0, v); }
+static void vk_set_prm1(int32_t v) { vk_set_prm_k(1, v); }
+static void vk_set_prm2(int32_t v) { vk_set_prm_k(2, v); }
+static void vk_set_prm3(int32_t v) { vk_set_prm_k(3, v); }
 static int32_t vk_get_mod(void) { return ui.mod; }
 static void vk_set_mod(int32_t v) { ui.mod = (uint8_t)vk_clamp(v, 0, 7); ui.dirty = 1; }
 static int32_t vk_get_part(void) { return ui.part; }
@@ -234,13 +244,17 @@ static void vk_t_cur(int32_t v, char *b, uint32_t n)        /* the parameter at 
     if (c && v >= 0 && (uint32_t)v < c) prm_label(vk_p[v], s);
     vk_out(s, b, n);
 }
-static void vk_t_prm(int32_t v, char *b, uint32_t n)
+static void vk_t_prm_k(uint32_t k, int32_t v, char *b, uint32_t n)
 {
     char s[40] = "";
     uint32_t c = vk_menu();
-    if (c) prm_text(vk_q(c), v, s);
+    if (vk_has(c, k)) prm_text(vk_p[vk_cur(c) + k], v, s);
     vk_out(s, b, n);
 }
+static void vk_t_prm(int32_t v, char *b, uint32_t n) { vk_t_prm_k(0, v, b, n); }
+static void vk_t_prm1(int32_t v, char *b, uint32_t n) { vk_t_prm_k(1, v, b, n); }
+static void vk_t_prm2(int32_t v, char *b, uint32_t n) { vk_t_prm_k(2, v, b, n); }
+static void vk_t_prm3(int32_t v, char *b, uint32_t n) { vk_t_prm_k(3, v, b, n); }
 static void vk_t_mod(int32_t v, char *b, uint32_t n) { char s[4] = {'M', (char)('1' + (v & 7)), 0}; vk_out(s, b, n); }
 static void vk_t_part(int32_t v, char *b, uint32_t n)
 {
@@ -262,6 +276,8 @@ static void vk_t_cdest(int32_t v, char *b, uint32_t n)
                                    .text = tx, .flags = FM1P_HIDDEN}
 fm1param_t fm1core_vz_params[VK_N] = {
     VK("Cursor", 0, 0, vk_get_cur, vk_set_cur, vk_t_cur), VK("Value", 0, 0, vk_get_prm, vk_set_prm, vk_t_prm),
+    VK("Value 2", 0, 0, vk_get_prm1, vk_set_prm1, vk_t_prm1), VK("Value 3", 0, 0, vk_get_prm2, vk_set_prm2, vk_t_prm2),
+    VK("Value 4", 0, 0, vk_get_prm3, vk_set_prm3, vk_t_prm3),
     VK("Module", 0, 7, vk_get_mod, vk_set_mod, vk_t_mod), VK("Part", 0, 3, vk_get_part, vk_set_part, vk_t_part),
     VK("Combination", 0, 8, vk_get_combi, vk_set_combi, vk_t_combi),
     VK("MIDI Ch", 0, 15, vk_get_ch, vk_set_ch, vk_t_num1),
@@ -273,21 +289,27 @@ const uint32_t fm1core_vz_nparams = VK_N;
 uint32_t fm1core_vz_param_epoch(void)
 {
     static uint32_t epoch = 1, sig_last;
-    uint32_t n = vk_menu(), sig;
+    static const char *const DEF[4] = {"Value", "Value 2", "Value 3", "Value 4"};
+    uint32_t n = vk_menu(), sig, k, rs = 0;
     int32_t lo = 0, hi = 0;
-    if (n) {
-        prm_range(vk_q(n), &lo, &hi);
-        prm_label(vk_q(n), vk_prm_name);
+    for (k = 0; k < 4u; k++) {                  /* KNOB 1..4: the cursor's parameter and the three after it */
+        int32_t l = 0, h = 0;
+        if (vk_has(n, k)) {
+            prm_range(vk_p[vk_cur(n) + k], &l, &h);
+            prm_label(vk_p[vk_cur(n) + k], vk_prm_name[k]);
+        }
+        fm1core_vz_params[VK_PRM + k].min = l;
+        fm1core_vz_params[VK_PRM + k].max = h;
+        fm1core_vz_params[VK_PRM + k].name = vk_has(n, k) ? vk_prm_name[k] : DEF[k];
+        rs = rs * 31u + (uint32_t)(l + 128) * 257u + (uint32_t)h + (vk_has(n, k) ? vk_p[vk_cur(n) + k].kind : 0u);
+        if (!k) { lo = l; hi = h; }
     }
     fm1core_vz_params[VK_CUR].max = n ? (int32_t)n - 1 : 0;
-    fm1core_vz_params[VK_PRM].min = lo;
-    fm1core_vz_params[VK_PRM].max = hi;
-    fm1core_vz_params[VK_PRM].name = n ? vk_prm_name : "Value";
     fm1core_vz_params[VK_PART].max = sys.mode == MODE_MULTI ? 7 : 3;
     fm1core_vz_params[VK_POLY].max = (int32_t)vk_poly_max();
     sig = ui.page | ui.menu << 3 | (uint32_t)ui.fn[ui.menu & 3u] << 5 | (uint32_t)sys.mode << 10 | ui.cur << 12 | (ui.part & 7u) << 17
         | (ui.mod & 7u) << 20 | n << 23;
-    sig ^= (uint32_t)(lo + 128) << 1 ^ (uint32_t)hi << 9 ^ (uint32_t)vk_poly_max() << 27;
+    sig ^= (uint32_t)(lo + 128) << 1 ^ (uint32_t)hi << 9 ^ (uint32_t)vk_poly_max() << 27 ^ rs * 2654435761u;
     if (sig != sig_last) { sig_last = sig; epoch++; }
     return epoch;
 }
@@ -308,13 +330,14 @@ int32_t fm1core_vz_knob_target(int role)
     case PG_COPY:
         return role == FM1P_E_K2 ? VK_CDEST : -1;
     case PG_MENU:
-        if (role == FM1P_E_K2) return ui.menu == 1u ? VK_MOD : m == MODE_COMBI || m == MODE_MULTI ? VK_PART : -1;
-        if (role == FM1P_E_PRESETS) return ui.menu == 1u && m == MODE_COMBI ? VK_PART : -1;
+        if (role == FM1P_E_PRESETS) return ui.menu == 1u ? VK_MOD : ui.menu == 2u && (m == MODE_COMBI || m == MODE_MULTI) ? VK_PART : -1;
         if (!(n = vk_menu())) return -1;
         if (role == FM1P_E_SELECT) return n > 1u ? VK_CUR : -1;
-        if (role == FM1P_E_K1 || role == FM1P_E_K4) {
-            prm_range(vk_q(n), &lo, &hi);
-            return hi > lo ? VK_PRM : -1;
+        if (role >= FM1P_E_K1 && role <= FM1P_E_K4) {   /* the cursor's parameter and the three after it */
+            const uint32_t k = (uint32_t)(role - FM1P_E_K1);
+            if (!vk_has(n, k)) return -1;
+            prm_range(vk_p[vk_cur(n) + k], &lo, &hi);
+            return hi > lo ? VK_PRM + (int32_t)k : -1;
         }
         return -1;
     default:

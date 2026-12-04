@@ -3,9 +3,9 @@
  * LCD, graphic editing (DISPLAY), WRITE / COPY / INITIALIZE, COMPARE/RECALL. Included by vz1.c.
  *
  * A function is a list of parameters; each is one kind of value (the K_* below) at one place in the voice, the
- * operation, or the system settings, shown in the VZ-1's own words and ranges. SELECT moves the cursor, KNOB 1
- * turns the value (KNOB 4 ten at a time), KNOB 2 picks the module (MENU 1) or the patch / area (MENU 2), ALGORITHM
- * picks the function, as MENU + VALUE do on the VZ-1. */
+ * operation, or the system settings, shown in the VZ-1's own words and ranges. SELECT moves the cursor, KNOBS 1-4
+ * turn the four parameters from the cursor on (KNOB 1 the one at the cursor), PRESETS picks the module (MENU 1) or
+ * the patch / area (MENU 2), ALGORITHM picks the function, as MENU + VALUE do on the VZ-1. */
 #include "vz_bank_init.h"
 
 #define C_LCD RGB(172, 186, 92)                 /* the VZ-1's backlit LCD: yellow-green, dark dots */
@@ -775,7 +775,7 @@ static void draw_footer(void)
         if (ui.page == PG_MENU && ui.menu == 1u && m == ui.mod) cv_rect(x - 2, 0, 27, 18, c), c = C_BLACK;
         cv_text(x + 2, 1, &FONT_S, s, c);
     }
-    if (ui.page == PG_MENU) cv_text(4, 22, &FONT_S, "K1 VAL K2 MOD SEL CUR K4 x10", C_GREY);
+    if (ui.page == PG_MENU) cv_text(4, 22, &FONT_S, ui.menu == 1u ? "SEL CUR K1-K4 VAL PRESET MOD" : "SEL CUR K1-K4 VAL PRESET PT", C_GREY);
     else if (sys.mode == MODE_COMBI) cv_text(4, 22, &FONT_S, "ALG ASSIGN SEL PATCH PRESET VC", C_GREY);
     else if (sys.mode == MODE_MULTI) cv_text(4, 22, &FONT_S, "SEL AREA K1VC K2CH K3PLY K4LV", C_GREY);
     else cv_text(4, 22, &FONT_S, "PRESET VC  ARP INT  SEQ CARD", C_GREY);
@@ -868,12 +868,13 @@ static void draw_menu(void)
         if (ui.cur < n) { prm_label(p[ui.cur], l); prm_value(p[ui.cur], v); lcd_row(LCD_H - 18, l, v, 1); }
     } else {
         if (ui.cur >= n) ui.cur = (uint8_t)(n - 1u);
-        top = ui.cur < 3u ? 0u : ui.cur - 3u;
+        top = ui.cur < 1u ? 0u : ui.cur - 1u;  /* the cursor and the three on KNOBS 2-4 in view */
         if (n > 7u && top > n - 7u) top = n - 7u;
         for (i = top; i < n && i < top + 7u; i++) {
             prm_label(p[i], l);
             prm_value(p[i], v);
             lcd_row(28 + (int32_t)(i - top) * 20, l, v, i == ui.cur);
+            if (i > ui.cur && i < ui.cur + 4u) cv_rect(4, 28 + (int32_t)(i - top) * 20 - 1, 3, 18, C_DOT);   /* on a knob */
         }
         if (ui.menu == 1u && f == 18u) { name12(l, V() + 322); cv_text(130, 4, &FONT_S, l, C_DOT); }
         if (ui.menu == 2u && f == 0u) { name12(l, cur_op() + 1); cv_text(130, 4, &FONT_S, l, C_DOT); }
@@ -961,6 +962,7 @@ static void leds(void)
 
 static void play_select(uint32_t bank, int32_t delta)   /* PRESETS turned / INTERNAL / CARD in PLAY */
 {
+    ui.dirty = 1;                               /* (the voice / operation shown) */
     if (sys.mode == MODE_NORMAL) {
         int32_t n = (int32_t)work_num[0] + delta;
         normal_select(bank, (uint32_t)(n < 0 ? 63 : n > 63 ? 0 : n));
@@ -1185,38 +1187,33 @@ static void ui_poll(void)
             ui.fn[ui.menu] = (uint8_t)g; ui.cur = 0; ui.dirty = 1;
             f = (uint32_t)g;
         }
-        if ((e = fm1_enc_take(ENC_KNOB2)) != 0) {
+        if ((e = fm1_enc_take(ENC_PRESETS)) != 0) {   /* the module (MENU 1), the patch / area (MENU 2) */
             int32_t c;
             if (ui.menu == 1u) { c = (int32_t)ui.mod + e; ui.mod = (uint8_t)(c < 0 ? 0 : c > 7 ? 7 : c); }
-            else if (sys.mode == MODE_COMBI || sys.mode == MODE_MULTI) {
+            else if (ui.menu == 2u && (sys.mode == MODE_COMBI || sys.mode == MODE_MULTI)) {
                 c = (int32_t)ui.part + e; ui.part = (uint8_t)(c < 0 ? 0 : c > (sys.mode == MODE_MULTI ? 7 : 3) ? (sys.mode == MODE_MULTI ? 7 : 3) : c);
             }
             ui.dirty = 1;
-        }
-        if (ui.menu == 1u && sys.mode == MODE_COMBI && (e = fm1_enc_take(ENC_PRESETS)) != 0) {
-            int32_t c = (int32_t)ui.part + e; ui.part = (uint8_t)(c < 0 ? 0 : c > 3 ? 3 : c); ui.dirty = 1;
         }
         if (!fn_ok(ui.menu, f)) break;
         n = fn_params(p);
         if (!n) break;
         if ((e = fm1_enc_take(ENC_SELECT)) != 0) { int32_t c = (int32_t)ui.cur + e; ui.cur = (uint8_t)(c < 0 ? 0 : c >= (int32_t)n ? (int32_t)n - 1 : c); ui.dirty = 1; }
-        if ((e = fm1_enc_take(ENC_KNOB3)) != 0) {   /* the next step / point: two parameters on */
-            int32_t c = (int32_t)ui.cur + 2 * e; ui.cur = (uint8_t)(c < 0 ? (int32_t)(ui.cur & 1u) : c >= (int32_t)n ? (int32_t)ui.cur : c); ui.dirty = 1;
-        }
         if (ui.cur >= n) ui.cur = (uint8_t)(n - 1u);
         q = p[ui.cur];
-        e = fm1_enc_take(ENC_KNOB1);
-        e += 10 * fm1_enc_take(ENC_KNOB4);
-        if (e) {
+        for (k = 0; k < 4u; k++) {              /* KNOB 1..4: the parameter at the cursor and the three after it */
+            static const uint8_t KN[4] = {ENC_KNOB1, ENC_KNOB2, ENC_KNOB3, ENC_KNOB4};
             int32_t lo, hi, x;
-            prm_range(q, &lo, &hi);
-            x = prm_get(q);
-            if (q.kind == K_CONT && x == 0) x = 11;
-            if (q.kind == K_HARM && x == 0) x = 1;
+            prm_t r;
+            if ((e = fm1_enc_take(KN[k])) == 0 || ui.cur + k >= n) continue;
+            r = p[ui.cur + k];
+            prm_range(r, &lo, &hi);
+            x = prm_get(r);
+            if (r.kind == K_CONT && x == 0) x = 11;
+            if (r.kind == K_HARM && x == 0) x = 1;
             x += e;
             x = x < lo ? lo : x > hi ? hi : x;
-            prm_set(q, x);
-            if (ui.menu == 2u && q.kind == K_CNOTE) {}
+            prm_set(r, x);
             ui.dirty = 1;
         }
         if (b & (1u << BTN_PLAY)) {             /* YES: actions, or a toggle / ON */
@@ -1262,6 +1259,8 @@ static void ui_poll(void)
     }
     }
     if (ui.page != PG_PLAY && ui.page != PG_MENU) { (void)fm1_enc_take(ENC_SELECT); (void)fm1_enc_take(ENC_ALGORITHM); (void)fm1_enc_take(ENC_KNOB3); (void)fm1_enc_take(ENC_KNOB4); }
+    if (ui.page == PG_COPY) (void)fm1_enc_take(ENC_PRESETS);
+    if (ui.page == PG_MENU) { (void)fm1_enc_take(ENC_KNOB1); (void)fm1_enc_take(ENC_KNOB2); (void)fm1_enc_take(ENC_KNOB3); (void)fm1_enc_take(ENC_KNOB4); }   /* (past the parameters, or none) */
     if (ui.page == PG_PLAY && sys.mode != MODE_MULTI) { (void)fm1_enc_take(ENC_KNOB1); (void)fm1_enc_take(ENC_KNOB2); (void)fm1_enc_take(ENC_KNOB3); (void)fm1_enc_take(ENC_KNOB4); }
     if (ui.page == PG_PLAY && sys.mode != MODE_COMBI) (void)fm1_enc_take(ENC_ALGORITHM);
     if (ui.page == PG_PLAY && sys.mode == MODE_NORMAL) (void)fm1_enc_take(ENC_SELECT);
