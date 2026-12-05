@@ -71,6 +71,14 @@ static void slot_sustain_set(int on)
 
 static void slot_bend(int32_t q12) { vz_part[0].bend_q12 = q12; }   /* semitones, Q12 */
 
+static void slot_mod(int32_t pitch, int32_t vd, int32_t vr, int32_t td, int32_t tr, int32_t bias)
+{
+    vz_part_t *pt = &vz_part[0];
+    pt->mod_pitch_q12 = pitch;
+    pt->vib_depth_add = vd; pt->vib_rate_add = vr; pt->trem_depth_add = td; pt->trem_rate_add = tr;
+    pt->bias_q8 = bias;
+}
+
 static void slot_all_off(void)
 {
     uint32_t i;
@@ -111,4 +119,4 @@ static void slot_render(float *out)             /* VZ_BLOCK frames, mono, with t
 }
 
 static const VZSlotApi api = {slot_reset, slot_load, slot_note_on, slot_note_off, slot_sustain_set, slot_bend,
-                              slot_all_off, slot_active, slot_levels, slot_render};
+                              slot_mod, slot_all_off, slot_active, slot_levels, slot_render};

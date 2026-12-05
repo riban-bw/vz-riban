@@ -26,7 +26,7 @@
 
 START_NAMESPACE_DISTRHO
 
-static constexpr double kW = 960.0, kH = 560.0;   // the design frame
+static constexpr double kW = 960.0, kH = 680.0;   // the design frame
 static constexpr uint32_t kInputs = kParamNotes;  // the controls; the outputs follow
 
 struct Rect { double x, y, w, h; bool has(double px, double py) const { return px >= x && px < x + w && py >= y && py < y + h; } };
@@ -135,7 +135,7 @@ struct VZView
     double toY(const double y) const { return (y - offY()) / scale(); }
 
     // ---- layout: the diagram (y 0..170), the first row of panels (Voice, Lines, Ext, Vibrato, Tremolo), then the
-    // modules, 4 a row
+    // modules, 4 a row, then the player's settings (the groups after Tremolo: after touch)
     void layout()
     {
         const double pad = 10, cell = 44, panelH = 112;
@@ -150,6 +150,13 @@ struct VZView
         const double modW = (kW - 2 * pad - 3 * 8) / 4;
         for (uint32_t m = 0; m < 8; ++m)
             fPanel[kGroupM1 + m] = {pad + (m % 4) * (modW + 8), y + panelH + 8 + (m / 4) * (panelH + 8), modW, panelH};
+        x = pad;
+        for (uint32_t g = kGroupTrem + 1; g < kGroupCount; ++g)
+        {
+            const double w = countIn(g) * cell + 12;
+            fPanel[g] = {x, y + 3 * (panelH + 8), w, panelH};
+            x += w + 8;
+        }
         for (uint32_t g = 0; g < kGroupCount; ++g)
         {
             const uint32_t n = countIn(g);
@@ -185,6 +192,8 @@ struct VZView
             return n + 3;
         if (std::strncmp(n, "Vibr ", 5) == 0 || std::strncmp(n, "Trem ", 5) == 0)
             return n + 5;
+        if (std::strncmp(n, "AT ", 3) == 0)
+            return n + 3;
         return n;
     }
 

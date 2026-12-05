@@ -40,8 +40,16 @@ velocity, fixed pitch, the name) is kept whole in the state and edited in VZ Edi
 | Module 1 .. 8 | `m1_fine` .. | Fine | 0 .. 63 | 0 | | integer | DETUNE FINE, 1/64 semitone |
 | Vibrato | `vib_wave`, `vib_depth`, `vib_rate`, `vib_delay` | Wave, Depth, Rate, Delay | TRI / SAW UP / SAW DOWN / SQUARE; 0 .. 99 | | | enum / integer | VIBRATO (314..317) |
 | Tremolo | `trem_wave`, `trem_depth`, `trem_rate`, `trem_delay` | Wave, Depth, Rate, Delay | as vibrato | | | enum / integer | TREMOLO (318..321) |
+| After touch | `at_sens` | AT sens | -99 .. 99 | 0 | | integer | plugin setting: MENU 2-03 AFTER TOUCH SENSITIVITY (0: after touch does nothing) |
+| After touch | `at_pitch` | AT pitch | OFF / DOWN / UP | OFF | | enum | plugin setting: PITCH - / PITCH + (up to ~12 semitones at 99) |
+| After touch | `at_vib_depth`, `at_vib_rate` | AT vib depth, AT vib rate | off / on | off | | toggle | plugin setting: VIB DEPTH, VIB RATE |
+| After touch 2 | `at_trem_depth`, `at_trem_rate`, `at_bias` | AT trem depth, AT trem rate, AT env bias | off / on | off | | toggle | plugin setting: TREM DEPTH, TREM RATE, ENV BIAS (the modules' level, by their AMP SENS) |
 
-13 pages, 51 controls. The page order: Voice, Lines, Ext phase, Module 1..8, Vibrato, Tremolo.
+15 pages, 58 controls. The page order: Voice, Lines, Ext phase, Module 1..8, Vibrato, Tremolo, After touch,
+After touch 2. The after touch controls are the player's settings, as `bend` (on the VZ-1 they are in NORMAL mode's
+MENU 2-03, not in the voice): the presets leave them, a snapshot keeps them. Channel pressure times the sensitivity
+acts on the destinations switched on, as the firmware's `part_update` (firmware/src/vz1.c); a negative sensitivity
+turns the modulation down (or the pitch the other way).
 
 ## Outputs (LV2 output ports → widget monitors, 15 Hz) — DONE (seen live in jalv's monitors on zynthian-v5)
 Updated 15 times a second (not every period), the levels in 3 dB steps, so a host forwards a change, and a GUI
@@ -66,7 +74,8 @@ ports can't), and the modules' live levels. Integers packed so a float carries t
 - The engine renders 16 frames per call; MIDI takes effect at the 16-frame step it falls in (0.36 ms). The FM-1
   renders 256 per call, so a voice with a shared (not MULTI) LFO steps that LFO more finely here: a small
   difference, measured in the tests; every other voice is bit for bit.
-- MIDI: notes, CC64 sustain, pitch bend (× `bend`), CC120/123 all off, CC121 reset; SysEx: a voice dump (Tone Data
+- MIDI: notes, CC64 sustain, pitch bend (× `bend`), channel after touch (the `at_` controls), CC120/123 all off,
+  CC121 reset (bend, after touch, sustain); SysEx: a voice dump (Tone Data
   1, any channel) replaces the voice and the controls' values.
 - RT-safe: no allocation or locks in `run()`; `setState()` hands the voice to `run()` through an atomic slot.
 
@@ -87,8 +96,8 @@ a dashed box when the module is off. Everything from the outputs. A bar's rectan
 in pixels changes; nothing is touched while no note sounds and the bars are empty.
 
 ## Native GUI (X11, Cairo) — AGREED (built; drawn offline by tests/gui_shot.cpp, not yet in a host)
-The same diagram as the widget, with all 51 controls below it as knobs and selectors, by page (Voice, Lines, Ext
-phase, Module 1..8, Vibrato, Tremolo). Light on the host: everything but the level bars and the notes is drawn
+The same diagram as the widget, with all 58 controls below it as knobs and selectors, by page (Voice, Lines, Ext
+phase, Module 1..8, Vibrato, Tremolo, then After touch and After touch 2 in a row of their own). Light on the host: everything but the level bars and the notes is drawn
 once into a surface (on the X server) and redrawn only when a control, the layout, the name or the size changes;
 the bars are drawn on top at most 15 times a second, only when one changed; nothing is drawn while the window is
 not on screen (zynthian keeps jalv.gtk3's window hidden until asked; it is checked twice a second).

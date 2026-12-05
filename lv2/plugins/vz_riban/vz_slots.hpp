@@ -25,6 +25,9 @@ struct VZSlotApi {
     void (*noteOff)(uint32_t note);
     void (*sustain)(int on);
     void (*bend)(int32_t q12);                // semitones, Q12
+    // the controllers' modulation (after touch), as the firmware's part_update: pitch (Q12 semitones), vibrato and
+    // tremolo depth and rate (added, the engine's units), DCA ENV BIAS (Q8 attenuation units)
+    void (*mod)(int32_t pitchQ12, int32_t vibDepth, int32_t vibRate, int32_t tremDepth, int32_t tremRate, int32_t biasQ8);
     void (*allOff)(void);
     uint32_t (*active)(void);                 // notes sounding
     void (*levels)(float* lvl);               // 8: each module's envelope now (the loudest note's), 0..1

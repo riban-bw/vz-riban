@@ -311,7 +311,7 @@ int main(int argc, char** argv)
         Host h(44100);
         CHECK(h.inst != nullptr, "instantiates at 44.1 kHz");
         if (!h.inst) return 1;
-        CHECK(h.inputs == 51 && h.index.size() == 65, "51 controls, 14 outputs (%zu, %zu)", h.inputs, h.index.size() - h.inputs);
+        CHECK(h.inputs == 58 && h.index.size() == 72, "58 controls, 14 outputs (%zu, %zu)", h.inputs, h.index.size() - h.inputs);
         const auto idle = h.play(0.1);
         CHECK(rms(idle, 0, idle.size()) == 0.0, "silent with no notes");
         CHECK(h.name() == "INIT VOICE  " && h.get("notes") == 0, "outputs: name \"%s\", no notes", h.name().c_str());
@@ -382,6 +382,32 @@ int main(int argc, char** argv)
         h.play(0.05);
         CHECK(h.saveVoice() == ipd, "state restore: the voice is IPD GRAND's, saved back the same");
         CHECK(h.name() == "IPD GRAND   ", "state restore: name output \"%s\"", h.name().c_str());
+    }
+
+    {   // channel after touch (MENU 2-03): off at sensitivity 0; PITCH + at 99: up ~12.3 semitones at full pressure
+        Host h(44100);
+        const std::vector<uint8_t> press = {0xD0, 127};
+        auto x = h.play(1.0, {note(1, 69, 100), press});
+        double f = frequency(x, 4410, 40000, 44100);
+        CHECK(std::fabs(f - 442.0) < 0.5, "after touch, sensitivity 0: no effect (%.2f Hz)", f);
+        h.set("at_sens", 99); h.set("at_pitch", 2);
+        h.run();
+        x = h.play(1.0, {press});
+        f = frequency(x, 4410, 40000, 44100);
+        const double want = 442.0 * std::pow(2.0, 127.0 * 99 * 4 / 4096.0 / 12.0);
+        CHECK(std::fabs(f - want) < 2.0, "after touch 127, sensitivity 99, PITCH +: %.1f Hz (%.1f)", f, want);
+        x = h.play(1.0, {{0xD0, 0}});
+        f = frequency(x, 4410, 40000, 44100);
+        CHECK(std::fabs(f - 442.0) < 0.5, "after touch released: back to A4 (%.2f Hz)", f);
+        h.set("at_pitch", 0); h.set("at_vib_depth", 1);
+        h.run();
+        x = h.play(1.0, {press});
+        double lo = 1e9, hi = 0;
+        for (size_t w = 4410; w + 4410 <= 44100; w += 2205) { const double g = frequency(x, w, w + 4410, 44100); lo = std::fmin(lo, g); hi = std::fmax(hi, g); }
+        CHECK(hi - lo > 2.0, "after touch to VIB DEPTH: vibrato (%.1f..%.1f Hz)", lo, hi);
+        h.set("level", 50);
+        h.run();
+        CHECK(h.get("at_sens") == 99 && h.get("at_vib_depth") == 1, "a voice control leaves the after touch settings");
     }
 
     {   // 48 kHz: resampled, same pitch, no sound idle

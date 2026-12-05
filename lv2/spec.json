@@ -81,6 +81,14 @@
     {
       "symbol": "trem",
       "name": "Tremolo"
+    },
+    {
+      "symbol": "at",
+      "name": "After touch"
+    },
+    {
+      "symbol": "at2",
+      "name": "After touch 2"
     }
   ],
   "params": [
@@ -764,6 +772,88 @@
       "group": "trem",
       "hints": [
         "integer"
+      ]
+    },
+    {
+      "symbol": "at_sens",
+      "name": "AT sens",
+      "min": -99,
+      "max": 99,
+      "def": 0,
+      "group": "at",
+      "hints": [
+        "integer"
+      ]
+    },
+    {
+      "symbol": "at_pitch",
+      "name": "AT pitch",
+      "min": 0,
+      "max": 2,
+      "def": 0,
+      "group": "at",
+      "hints": [
+        "integer"
+      ],
+      "enum": [
+        "OFF",
+        "DOWN",
+        "UP"
+      ]
+    },
+    {
+      "symbol": "at_vib_depth",
+      "name": "AT vib depth",
+      "min": 0,
+      "max": 1,
+      "def": 0,
+      "group": "at",
+      "hints": [
+        "boolean"
+      ]
+    },
+    {
+      "symbol": "at_vib_rate",
+      "name": "AT vib rate",
+      "min": 0,
+      "max": 1,
+      "def": 0,
+      "group": "at",
+      "hints": [
+        "boolean"
+      ]
+    },
+    {
+      "symbol": "at_trem_depth",
+      "name": "AT trem depth",
+      "min": 0,
+      "max": 1,
+      "def": 0,
+      "group": "at2",
+      "hints": [
+        "boolean"
+      ]
+    },
+    {
+      "symbol": "at_trem_rate",
+      "name": "AT trem rate",
+      "min": 0,
+      "max": 1,
+      "def": 0,
+      "group": "at2",
+      "hints": [
+        "boolean"
+      ]
+    },
+    {
+      "symbol": "at_bias",
+      "name": "AT env bias",
+      "min": 0,
+      "max": 1,
+      "def": 0,
+      "group": "at2",
+      "hints": [
+        "boolean"
       ]
     }
   ],
