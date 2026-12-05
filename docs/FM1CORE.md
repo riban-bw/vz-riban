@@ -50,6 +50,10 @@ patch's or area's voice instead.
   sent in parts as the host takes them.
 * **Button names:** the host is told what each button stands for (MENU 1, WRITE, YES, ...: docs/PANEL.md).
 
+The firmware remembers its mode, like everything else in its flash. If it plays only 8 notes, or ignores program
+changes, it is in COMBINATION (or OPERATION MEMORY) mode with a layered KEY ASSIGN: the play page shows the notes
+it can play (`8 NOTES`); press SEL until NORMAL for one voice with 16 notes (docs/PANEL.md, The modes).
+
 The FM-1's keys have no velocity, and neither do the core's: the panel keys play at MENU 3-08 KEY VELOCITY. Notes
 from MIDI keep their own velocity.
 

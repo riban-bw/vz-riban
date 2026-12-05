@@ -136,6 +136,21 @@ static int in_zone(uint32_t zone, uint32_t note)
     }
 }
 
+/* the notes the mode plays at once: the 16 voices shared by the patches one key sounds. COMBINATION and OPERATION
+ * MEMORY layer patches: KEY ASSIGN "1+2" takes 2 voices a note, so 8 notes ("1+2+3+4": 4). MULTI CHANNEL: the areas'
+ * POLY. (A velocity split may sound fewer patches at a key than its zones: not counted, the most is shown.) */
+static uint32_t mode_notes(void)
+{
+    uint32_t n, k, most = 1;
+    if (sys.mode == MODE_NORMAL || sys.mode == MODE_MULTI) return VZ_NVOICE;
+    for (n = 0; n < 128u; n++) {
+        uint32_t c = 0;
+        for (k = 0; k < 4u; k++) c += pc[k].on && in_zone(pc[k].zone, n);
+        if (c > most) most = c;
+    }
+    return VZ_NVOICE / most;
+}
+
 static void perf_setup(void)                    /* the mode's parts; voices from their memories */
 {
     uint32_t k;

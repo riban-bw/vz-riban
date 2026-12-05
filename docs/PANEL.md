@@ -45,6 +45,9 @@ the 8 modules (lit: on; the one being edited inverted) and what the knobs do on 
 * **COMBINATION** – up to 4 patches, each a voice with its own MENU 2 settings, placed by the KEY ASSIGN (ALGORITHM
   in play): split, layered, velocity split, positional crossfade, delay trigger. Editing it changes the combination
   working area; WRITE stores it as an operation (KNOB 2 in the WRITE dialog: the operation, or the patch's voice).
+  The patches share the 16 voices: each key plays a voice for every patch it sounds, so a layered KEY ASSIGN plays
+  fewer notes at once ("1+2": 8, "1+2+3+4": 4; a split such as "1/2": 16), as on the VZ-1. The play page shows how
+  many (`8 NOTES`). Program change does nothing in COMBINATION mode (as on the VZ-1).
 * **OPERATION MEMORY** – plays the operations stored in the memories; MENU 2-00 names one, WRITE stores it.
 * **MULTI CHANNEL** – 8 areas, each a voice on its own MIDI channel with a share of the 16 voices (POLY; areas 1-4
   and 5-8 share 8 each) and a level: the VZ-1 as a multitimbral sound module.
