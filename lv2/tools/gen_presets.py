@@ -58,15 +58,6 @@ def controls(v):
         c[f"line_{s}"] = 0 if mode > 2 else mode
     for k, s in enumerate(("ab", "bc", "cd")):
         c[f"ext_{s}"] = (v[0] >> k) & 1
-    for m in range(8):
-        b = v[175 + m]
-        c[f"m{m + 1}_level"] = 0 if b & 0x80 or b > 99 else 99 - (b & 0x7F)
-        c[f"m{m + 1}_wave"] = (v[1 + m // 2] >> (3 if m & 1 else 0)) & 7
-        fixed = v[5 + 2 * m] & 0x02
-        n = v[6 + 2 * m] & 0x7F
-        coarse = n if v[6 + 2 * m] & 0x80 else -n
-        c[f"m{m + 1}_coarse"] = 0 if fixed else max(-59, min(59, coarse))
-        c[f"m{m + 1}_fine"] = 0 if fixed else v[5 + 2 * m] >> 2
     for name, at in (("vib", 314), ("trem", 318)):
         c[f"{name}_wave"] = v[at] & 3
         c[f"{name}_depth"] = rate_out(v[at + 1] & 0x7F)

@@ -25,23 +25,24 @@ is not heard, it bends the phase of the next one.</p>
   <li><b>4-way split</b>: the three split points of Key assign 1/2/3/4.</li>
   <li><b>Voice</b>: Level (the whole voice), Octave, Bend range (semitones, for the pitch bend wheel), Pitch env
     depth (how far the pitch envelope moves the pitch).</li>
-  <li><b>Edit</b>: what the next page edits: Edit (a module M1 .. M8, or PITCH), Edit page (ENVELOPE, KEY FOLLOW,
-    VELOCITY, MORE) and Step (the envelope's step, or the key follow point 1 .. 6). The module being edited is
-    highlighted in the widget.</li>
-  <li><b>Edit values</b>: four knobs that set what Edit chose, each named after it ("M2 Rate"):
-    <ul>
-      <li>ENVELOPE: Rate, Level, Sustain (this step is the sustain point), End step.</li>
-      <li>KEY FOLLOW: Key, Level at that point; Rate key, Rate KF (how the keys speed up every envelope).</li>
-      <li>VELOCITY: Curve, Sens (how velocity moves the level, or the pitch); Rate curve, Rate sens (how it
-        speeds up the envelopes).</li>
-      <li>MORE: Amp sens, Vel rate (velocity speeds up this step), Fixed (a fixed pitch), Fix range (x1 / x16);
-        for PITCH: Range (NARROW / WIDE).</li>
-    </ul></li>
   <li><b>Lines</b>: each line's mode, MIX / PHASE / RING.</li>
   <li><b>Ext phase</b>: A&gt;B, B&gt;C, C&gt;D: a line's output bends the phase of the next line.</li>
-  <li><b>Module 1 .. 8</b>: Level (its envelope's depth: 0 is off; in a PHASE line, the first module's level is
-    how bright the sound is), Wave, Coarse (semitones) and Fine (1/64 semitone) from the key's pitch. A module
-    set to a fixed pitch keeps it: Coarse and Fine do nothing there.</li>
+  <li><b>Module</b>: which module the next pages edit, M1 .. M8, or PITCH (the pitch envelope); it is highlighted
+    in the widget. Level (its envelope's depth: 0 is off; in a PHASE line, the first module's level is how bright
+    the sound is; PITCH: how far the pitch envelope moves the pitch), Wave, Amp sens (how much after touch's
+    env bias moves it).</li>
+  <li><b>Detune</b>: Coarse (semitones from the key's pitch; for a fixed pitch, the key it plays), Fine (1/64
+    semitone), Fixed (a pitch that doesn't follow the keys), Fix range (x1 / x16, for a fixed pitch).</li>
+  <li><b>Envelope</b>: Sustain step (the step the envelope holds at while the key is down), End step, Vel rate steps
+    (the steps velocity speeds up), Pitch range (PITCH: NARROW / WIDE).</li>
+  <li><b>Env 1-2</b> .. <b>Env 7-8</b>: each step's Rate and Level.</li>
+  <li><b>Key follow 1-2</b> .. <b>5-6</b>: six points of key and level: how the level (or the pitch) changes
+    across the keyboard.</li>
+  <li><b>Velocity</b>: Vel curve, Vel sens: how velocity moves the level (or the pitch); Vel rate curve, Vel rate
+    sens: how it speeds up the envelopes (the whole voice).</li>
+  <li><b>Rate key follow 1-2</b> .. <b>5-6</b>: six points of key and rate: how the keys speed up every envelope
+    (the whole voice).</li>
+  <li>A knob that does nothing for the module selected (PITCH has no wave) becomes a plain +/- knob.</li>
   <li><b>Vibrato</b>, <b>Tremolo</b>: Wave, Depth, Rate, Delay.</li>
   <li><b>After touch</b>, <b>After touch 2</b>: what channel pressure from the keyboard does, as the VZ-1's
     MENU 2-03. AT sens (-99 .. 99; 0: nothing) is how much, then switch on where it goes: AT pitch (DOWN / UP,
@@ -54,7 +55,7 @@ is not heard, it bends the phase of the next one.</p>
 
 <h2>Tips</h2>
 <ul>
-  <li>The Edit values knobs always show the voice as it is, after a preset or a voice sent by VZ Editor
+  <li>The module editor's knobs always show the voice as it is, after a preset or a voice sent by VZ Editor
     (riban-bw.github.io/vz-editor) too. The other knobs keep their old values after a voice is sent (a plugin can't
     move them) until you turn one, which edits just that field of the new voice. VZ Editor edits everything,
     with graphs of the envelopes.</li>

@@ -308,6 +308,13 @@ static double frequency(const std::vector<float>& x, size_t a, size_t b, double 
 
 static std::vector<uint8_t> note(int on, int key, int vel) { return {static_cast<uint8_t>(on ? 0x90 : 0x80), static_cast<uint8_t>(key), static_cast<uint8_t>(vel)}; }
 
+// fire a module editor knob's <sym>_set as zynthian does: the value, then the rest (-1000)
+static void fire(Host& h, const std::string& sym, const double value)
+{
+    h.set((sym + "_set").c_str(), static_cast<float>(value)); h.run();
+    h.set((sym + "_set").c_str(), -1000); h.run();
+}
+
 int main(int argc, char** argv)
 {
     if (argc < 4) { std::fprintf(stderr, "usage: lv2_test RENDER MEMORY1.syx MEMORY2.syx\n"); return 2; }
@@ -326,7 +333,7 @@ int main(int argc, char** argv)
         Host h(44100);
         CHECK(h.inst != nullptr, "instantiates at 44.1 kHz");
         if (!h.inst) return 1;
-        CHECK(h.inputs == 106 && h.index.size() == 132, "102 controls + 4 hidden, 26 outputs (%zu, %zu)", h.inputs, h.index.size() - h.inputs);
+        CHECK(h.inputs == 174 && h.index.size() == 353, "119 controls + 55 hidden, 179 outputs (%zu, %zu)", h.inputs, h.index.size() - h.inputs);
         const auto idle = h.play(0.1);
         CHECK(rms(idle, 0, idle.size()) == 0.0, "silent with no notes");
         CHECK(h.name() == "INIT VOICE  " && h.get("notes") == 0, "outputs: name \"%s\", no notes", h.name().c_str());
@@ -375,7 +382,11 @@ int main(int argc, char** argv)
         Host h(44100);
         h.play(0.05);
         h.set("level", 80); h.set("octave", -1); h.set("line_b", 2); h.set("ext_bc", 1);
-        h.set("m2_level", 50); h.set("m2_wave", 3); h.set("m3_coarse", -7); h.set("m3_fine", 21); h.set("vib_rate", 99);
+        h.set("vib_rate", 99);
+        h.set("module", 1); h.run();   // M2
+        fire(h, "mod_level", 50); fire(h, "mod_wave", 3);
+        h.set("module", 2); h.run();   // M3
+        fire(h, "mod_coarse", -7); fire(h, "mod_fine", 21);
         h.play(0.05);
         const uint32_t lay = static_cast<uint32_t>(h.get("layout"));
         CHECK(((lay >> 2) & 3) == 2 && (lay & (2u << 8)) && (lay & (3u << 11)) == (3u << 11), "outputs: layout follows the controls (%u)", lay);
@@ -388,7 +399,7 @@ int main(int argc, char** argv)
         CHECK(v[176] == 49 && ((v[1] >> 3) & 7) == 3, "M2: depth 50 on (%d), SAW3", v[176]);
         CHECK(v[10] == 7 && (v[9] >> 2) == 21, "M3 detune -7 semitones, fine 21 (%02x %02x)", v[10], v[9]);
         CHECK(v[316] == 127, "vibrato rate 99 -> 127");
-        h.set("m2_level", 0); h.play(0.05);
+        h.set("module", 1); h.run(); fire(h, "mod_level", 0); h.play(0.05);
         const std::string off = h.saveVoice();
         CHECK(off.size() == 672 && std::stoi(off.substr(2 * 176, 2), nullptr, 16) == 0xFF, "level 0: M2 OFF");
         std::string ipd;
@@ -425,8 +436,8 @@ int main(int argc, char** argv)
         CHECK(h.get("at_sens") == 99 && h.get("at_vib_depth") == 1, "a voice control leaves the after touch settings");
     }
 
-    {   // the Edit pages: Edit / Edit page / Step choose what the Edit knobs set; their outputs say what (zynthian's
-        // dynamic range: _val, _min, _max), edit_N_set sets it, edit_N nudges it
+    {   // the module editor: Module selects M1..M8 or PITCH; each knob's outputs say its value and range there
+        // (zynthian's dynamic range: _val, _min, _max), <sym>_set sets it, <sym> nudges it
         Host h(44100);
         auto voice = [&h]() {
             const std::string hex = h.saveVoice();
@@ -436,46 +447,60 @@ int main(int argc, char** argv)
         };
         h.run({voiceDump(bank[0])});   // IPD GRAND
         auto v = voice();
-        h.set("edit_target", 1); h.set("edit_page", 0); h.set("edit_step", 3);   // M2, ENVELOPE, step 3
-        h.run();
-        const int rate = static_cast<int>(h.get("edit_1_val")), lvl = static_cast<int>(h.get("edit_2_val"));
+        h.set("module", 1); h.run();   // M2
+        const int rate = static_cast<int>(h.get("env_rate_3_val")), lvl = static_cast<int>(h.get("env_level_3_val"));
         const int wantRate = (v[21 + 18 * 2 + 1] & 0x7F) >= 127 ? 99 : ((v[21 + 18 * 2 + 1] & 0x7F) * 99 + 63) / 127;
         const int wantLvl = (v[30 + 18 * 2 + 1] & 0x7F) > 28 ? (v[30 + 18 * 2 + 1] & 0x7F) - 28 : 0;
-        CHECK(rate == wantRate && lvl == wantLvl && h.get("edit_1_min") == 0 && h.get("edit_1_max") == 99,
-              "M2 ENVELOPE step 3: rate %d (%d), level %d (%d), range 0..99", rate, wantRate, lvl, wantLvl);
-        CHECK(h.get("edit_4_min") == 1 && h.get("edit_4_max") == 8 && h.get("edit_4_val") == ((v[166] >> 4) & 7) + 1,
-              "  knob 4: the end step (%g)", h.get("edit_4_val"));
-        h.set("edit_1_set", 50); h.run(); h.set("edit_1_set", -1000); h.run();
+        CHECK(rate == wantRate && lvl == wantLvl && h.get("env_rate_3_min") == 0 && h.get("env_rate_3_max") == 99,
+              "M2 envelope step 3: rate %d (%d), level %d (%d), range 0..99", rate, wantRate, lvl, wantLvl);
+        CHECK(h.get("env_end_min") == 1 && h.get("env_end_max") == 8 && h.get("env_end_val") == ((v[166] >> 4) & 7) + 1,
+              "  end step (%g)", h.get("env_end_val"));
+        CHECK(h.get("mod_wave_val") == ((v[1] >> 3) & 7) && h.get("mod_wave_max") == 7, "  wave %g", h.get("mod_wave_val"));
+        fire(h, "env_rate_3", 50);
         v = voice();
-        CHECK((v[21 + 18 * 2 + 1] & 0x7F) == 64 && h.get("edit_1_val") == 50, "  edit_1_set 50: the rate byte 64 (%d), shown 50", v[21 + 18 * 2 + 1] & 0x7F);
-        h.set("edit_2_set", 99); h.run(); h.set("edit_2_set", -1000); h.run();
-        h.set("edit_2", -1); h.run(); h.set("edit_2", 0); h.run();
+        CHECK((v[21 + 18 * 2 + 1] & 0x7F) == 64 && h.get("env_rate_3_val") == 50, "  env_rate_3_set 50: the rate byte 64 (%d), shown 50", v[21 + 18 * 2 + 1] & 0x7F);
+        fire(h, "env_level_3", 99);
+        h.set("env_level_3", -1); h.run(); h.set("env_level_3", 0); h.run();
         v = voice();
-        CHECK((v[30 + 18 * 2 + 1] & 0x7F) == 98 + 28 && h.get("edit_2_val") == 98, "  level 99, then a nudge down: 98 (%g)", h.get("edit_2_val"));
-        h.set("edit_3_set", 1); h.run(); h.set("edit_3_set", -1000); h.run();
+        CHECK((v[30 + 18 * 2 + 1] & 0x7F) == 98 + 28 && h.get("env_level_3_val") == 98, "  level 99, then a nudge down: 98 (%g)", h.get("env_level_3_val"));
+        fire(h, "env_sustain", 3);
         v = voice();
         int sus = -1;
         for (int st = 0; st < 8; ++st) if (v[30 + 18 * st + 1] & 0x80) { sus = st; break; }
-        CHECK(sus == 2 && h.get("edit_3_val") == 1, "  sustain at step 3 (the first marked: step %d)", sus + 1);
-        h.set("edit_target", 8); h.set("edit_page", 1); h.set("edit_step", 2);   // PITCH, KEY FOLLOW, point 2
-        h.run();
-        CHECK(h.get("edit_2_min") == 0 && h.get("edit_2_max") == 63 && h.get("edit_1_min") == 12 && h.get("edit_1_max") == 120,
-              "PITCH KEY FOLLOW: key 12..120, level 0..63");
-        h.set("edit_2_set", 40); h.run(); h.set("edit_2_set", -1000); h.run();
+        CHECK(sus == 2 && h.get("env_sustain_val") == 3, "  sustain at step 3 (the first marked: step %d)", sus + 1);
+        fire(h, "env_vel_rate", 0x05);
         v = voice();
-        CHECK(v[280 + 2 * 1 + 1] == 63 - 40, "  point 2 level 40: DCO KF byte %d", v[280 + 2 * 1 + 1]);
-        h.set("edit_page", 3); h.run();
-        CHECK(h.get("edit_3_min") == h.get("edit_3_max") && h.get("edit_4_min") == h.get("edit_4_max"),
-              "PITCH MORE: knobs 3 and 4 set nothing (min == max)");
-        h.set("edit_target", 0); h.set("edit_page", 2); h.run();   // M1 VELOCITY
-        h.set("edit_2_set", 31); h.run(); h.set("edit_2_set", -1000); h.run();
+        CHECK((v[21 + 1] & 0x80) && !(v[21 + 18 + 1] & 0x80) && (v[21 + 36 + 1] & 0x80) && h.get("env_vel_rate_val") == 5,
+              "  vel rate on steps 1 and 3");
+        CHECK(h.get("env_range_min") == h.get("env_range_max"), "  a module has no pitch range (min == max)");
+        fire(h, "mod_fixed", 1);
+        CHECK(h.get("mod_coarse_min") == 0 && h.get("mod_coarse_max") == 127 && h.get("mod_fix_range_max") == 1,
+              "  fixed: coarse is the key 0..127, fix range x1 / x16");
+        fire(h, "mod_fixed", 0);
+        CHECK(h.get("mod_coarse_min") == -127 && h.get("mod_fix_range_min") == h.get("mod_fix_range_max"),
+              "  not fixed: coarse -127..127, no fix range");
+        h.set("module", 8); h.run();   // PITCH
+        CHECK(h.get("kf_level_2_min") == 0 && h.get("kf_level_2_max") == 63 && h.get("kf_key_1_min") == 12 && h.get("kf_key_1_max") == 120 &&
+              h.get("env_level_1_min") == -63 && h.get("mod_level_max") == 63,
+              "PITCH: key follow key 12..120, level 0..63; envelope -63..63; level (depth) 0..63");
+        CHECK(h.get("mod_wave_min") == h.get("mod_wave_max") && h.get("mod_coarse_min") == h.get("mod_coarse_max") &&
+              h.get("env_range_max") == 1, "  no wave, no detune; a pitch range");
+        fire(h, "kf_level_2", 40);
         v = voice();
-        CHECK((v[304] & 0x1F) == 31, "M1 VELOCITY sens 31 (%d)", v[304] & 0x1F);
+        CHECK(v[280 + 2 * 1 + 1] == 63 - 40, "  key follow point 2 level 40: DCO KF byte %d", v[280 + 2 * 1 + 1]);
+        fire(h, "mod_level", 20);
+        CHECK(h.get("pitch_depth") >= 0 && (voice()[183] & 0x3F) == 63 - 20, "  level 20: DCO ENV DEPTH");
+        h.set("module", 0); h.run();   // M1
+        fire(h, "vel_sens", 31);
+        v = voice();
+        CHECK((v[304] & 0x1F) == 31, "M1 velocity sens 31 (%d)", v[304] & 0x1F);
+        fire(h, "kfr_rate_2", 99);
+        CHECK(voice()[292 + 3] == 127, "rate key follow point 2: rate 99 -> 127 (the voice's, any module)");
         h.run({voiceDump(bank[8])});
         h.run();
         v = voice();
-        CHECK(h.get("edit_target") == 0 && h.get("edit_page") == 2 && h.get("edit_2_val") == (v[304] & 0x1F),
-              "a voice dump: the Edit selections stay, the knobs show the new voice (%g)", h.get("edit_2_val"));
+        CHECK(h.get("module") == 0 && h.get("vel_sens_val") == (v[304] & 0x1F) && h.get("mod_level_val") == (v[175] & 0x80 ? 0 : 99 - (v[175] & 0x7F)),
+              "a voice dump: the module stays, the knobs show the new voice (%g)", h.get("vel_sens_val"));
     }
 
     {   // the modes (Mode page): COMBINATION layers / splits the operation's patches, OPERATION MEMORY plays an

@@ -222,16 +222,16 @@ private:
 
     void setValue(const uint32_t i, float val)
     {
-        if (VZView::isEditKnob(i))   // an Edit knob: its value goes through edit_N_set, its outputs show it
+        if (VZView::isEditKnob(i))   // a module editor knob: its value goes through <sym>_set, its outputs show it
         {
-            const uint32_t k = i - kParamEdit1;
+            const uint32_t k = i - kParamModLevel;
             float lo, hi, cur;
             v.shown(i, lo, hi, cur);
             val = std::round(std::fmax(lo, std::fmin(hi, val)));
             if (hi <= lo || val == cur)
                 return;
-            v.fValues[kParamEdit1Val + 3 * k] = val;
-            setParameterValue(kParamEdit1Set + k, val);
+            v.fValues[vze::valOut(k)] = val;
+            setParameterValue(kParamModLevelSet + k, val);
             fStaticDirty = true;
             repaint();
             return;

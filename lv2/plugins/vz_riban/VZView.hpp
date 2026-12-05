@@ -62,7 +62,7 @@ struct VZView
         for (uint32_t g = 0; g < kGroupCount; ++g)
             drawPanel(cr, g);
         for (uint32_t i = 0; i < kInputs; ++i)
-            if (kParams[i].group >= 0)   // (edit_N_set: the host's, not drawn)
+            if (kParams[i].group >= 0)   // (<sym>_set: the host's, not drawn)
                 drawControl(cr, i);
         cairo_restore(cr);
     }
@@ -137,11 +137,11 @@ struct VZView
     double toY(const double y) const { return (y - offY()) / scale(); }
 
     // ---- layout: the diagram (y 0..170), the first row of panels (Voice, Lines, Ext, Vibrato, Tremolo), then the
-    // modules, 4 a row, then the other panels (Mode, 4-way split, Edit, Edit values, After touch 1..2, Part 1..8),
-    // as many a row as fit, a selector as wide as its longest name
+    // other panels (Mode, the module editor's, After touch, Part 1..8...), as many a row as fit, a selector as wide as
+    // its longest name
     void layout()
     {
-        const double pad = 10, cell = 44, panelH = 112;
+        const double pad = 10, cell = 44, flowCell = 42, panelH = 112;   // (flowCell: 5 panels of 4 a row)
         const uint32_t row1[] = {kGroupVoice, kGroupLines, kGroupExt, kGroupVib, kGroupTrem};
         double x = pad, y = 178;
         for (uint32_t g : row1)
@@ -150,15 +150,12 @@ struct VZView
             fPanel[g] = {x, y, w, panelH};
             x += w + 8;
         }
-        const double modW = (kW - 2 * pad - 3 * 8) / 4;
-        for (uint32_t m = 0; m < 8; ++m)
-            fPanel[kGroupM1 + m] = {pad + (m % 4) * (modW + 8), y + panelH + 8 + (m / 4) * (panelH + 8), modW, panelH};
         bool flowed[kGroupCount] = {};
         x = pad;
-        double fy = y + 3 * (panelH + 8);
+        double fy = y + panelH + 8;
         for (uint32_t g = 0; g < kGroupCount; ++g)
         {
-            bool fixed = g >= kGroupM1 && g <= kGroupM8;
+            bool fixed = false;
             for (uint32_t r : row1)
                 fixed = fixed || r == g;
             if (fixed)
@@ -166,7 +163,7 @@ struct VZView
             double w = 12;
             for (uint32_t i = 0; i < kInputs; ++i)
                 if (kParams[i].group == static_cast<int>(g))
-                    w += ctlWidth(i, cell);
+                    w += ctlWidth(i, flowCell);
             if (x + w > kW - pad)
             {
                 x = pad;
@@ -177,7 +174,7 @@ struct VZView
             for (uint32_t i = 0; i < kInputs; ++i)
                 if (kParams[i].group == static_cast<int>(g))
                 {
-                    fCtl[i] = {cx, fy + 24, ctlWidth(i, cell), panelH - 28};
+                    fCtl[i] = {cx, fy + 24, ctlWidth(i, flowCell), panelH - 28};
                     cx += fCtl[i].w;
                 }
             flowed[g] = true;
@@ -222,22 +219,19 @@ struct VZView
     }
 
 public:
-    // ---- the Edit knobs: what each sets now is in its outputs (edit_N_val / _min / _max, from the DSP)
-    static bool isEditKnob(const uint32_t i) { return i >= kParamEdit1 && i <= kParamEdit4; }
-    vze::Kind editKind(const uint32_t i) const
-    {
-        return vze::kind(static_cast<uint32_t>(fValues[kParamEditTarget]), static_cast<uint32_t>(fValues[kParamEditPage]),
-                         i - kParamEdit1);
-    }
+    // ---- the module editor's knobs: their value and range for the module selected are in their outputs
+    // (<sym>_val / _min / _max, from the DSP)
+    static bool isEditKnob(const uint32_t i) { return i >= kParamModLevel && i <= kParamKfrRate6; }
+    static vze::Kind editKind(const uint32_t i) { return vze::kDyn[i - kParamModLevel].kind; }
     // the range and value a control shows
     void shown(const uint32_t i, float& lo, float& hi, float& val) const
     {
         if (isEditKnob(i))
         {
-            const uint32_t k = i - kParamEdit1;
-            lo = fValues[kParamEdit1Min + 3 * k];
-            hi = fValues[kParamEdit1Max + 3 * k];
-            val = fValues[kParamEdit1Val + 3 * k];
+            const uint32_t o = vze::valOut(i - kParamModLevel);
+            val = fValues[o];
+            lo = fValues[o + 1];
+            hi = fValues[o + 2];
             return;
         }
         lo = kParams[i].min;
@@ -255,6 +249,16 @@ private:
         if (std::strncmp(n, "Vibr ", 5) == 0 || std::strncmp(n, "Trem ", 5) == 0)
             return n + 5;
         if (std::strncmp(n, "AT ", 3) == 0)
+            return n + 3;
+        if (std::strncmp(n, "Rate KF key ", 12) == 0)   // in the Rate key follow panels: "key 1", "rate 1"
+            return n + 8;
+        if (std::strncmp(n, "Rate KF ", 8) == 0)
+        {
+            static char rate[8];
+            std::snprintf(rate, sizeof rate, "rate %s", n + 8);
+            return rate;
+        }
+        if (std::strncmp(n, "KF ", 3) == 0)   // in the Key follow panels: "key 1", "level 1"
             return n + 3;
         return n;
     }
@@ -428,7 +432,7 @@ private:
         const double cx = r.x + r.w / 2, v = fv;
         char s[24];
         cairo_set_source_rgb(cr, 0.75, 0.77, 0.80);
-        label(cr, isEditKnob(i) ? vze::name(editKind(i)) : shortName(i), cx, r.y + r.h - 4, r.w - 2);
+        label(cr, shortName(i), cx, r.y + r.h - 4, r.w - 2);
         if (isEditKnob(i) && hi <= lo)               // nothing to set on this page
         {
             cairo_set_source_rgb(cr, 0.35, 0.37, 0.40);

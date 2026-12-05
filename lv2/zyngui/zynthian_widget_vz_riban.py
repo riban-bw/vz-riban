@@ -16,10 +16,8 @@
 # Blue: it only shapes another module's sound (a modulator: the first of a PHASE or RING line, or both modules of a
 # line that EXT PHASE sends on to the next). A dashed box: the module is off. An arrow between two lines: EXT PHASE.
 #
-# The Edit pages: the module (or PITCH) being edited has a highlighted box, and the four Edit knobs take the name of
-# what they set ("M2 Rate") and the texts of their values (OFF / ON, the keys' names), while their range is the one
-# the plugin gives them (zynthian_engine_jalv: dynamic range). The fields are the plugin's (vz_edit.hpp): EDIT_NAMES
-# mirrors its table.
+# The module editor: the module the Module control selects has a highlighted box (PITCH: none). Its knobs keep
+# their names; their ranges and values are the plugin's (zynthian_engine_jalv: dynamic range).
 #
 # Light on the UI: the canvas items are made once; a bar's rectangle moves only when its height in pixels changes
 # (the plugin updates its levels ~15 times a second, in 3 dB steps), and nothing is touched while no note sounds
@@ -40,30 +38,6 @@ PLAY_MODES = ("", "COMBI", "OP MEM", "MULTI")   # the Mode control, short (NORMA
 FLOOR_DB = -48.0    # an envelope this low (or lower) draws as an empty bar
 HEARD = "#f99e33"   # a heard module's bar (as the native GUI)
 MODULATING = "#40adf2"  # a modulator's bar
-
-# The Edit knobs (vz_edit.hpp kKinds): per target (a module, the pitch), per Edit page, the four knobs' fields
-EDIT_TARGETS = ("M1", "M2", "M3", "M4", "M5", "M6", "M7", "M8", "PITCH")
-EDIT_NAMES = (
-    (("Rate", "Level", "Sustain", "End step"), ("Key", "Level", "Rate key", "Rate KF"),
-     ("Curve", "Sens", "Rate curve", "Rate sens"), ("Amp sens", "Vel rate", "Fixed", "Fix range")),
-    (("Rate", "Level", "Sustain", "End step"), ("Key", "Level", "Rate key", "Rate KF"),
-     ("Curve", "Sens", "Rate curve", "Rate sens"), ("Range", "Vel rate", None, None)),
-)
-NOTE_NAMES = ("C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B")
-
-
-def edit_labels(field, vmin, vmax):
-    """The texts of a field's values (vz_edit.hpp text()), or None for plain numbers"""
-    if field in ("Sustain", "Vel rate", "Fixed"):
-        return ["OFF", "ON"]
-    if field == "Fix range":
-        return ["x1", "x16"]
-    if field == "Range":
-        return ["NARROW", "WIDE"]
-    if field in ("Key", "Rate key"):
-        return [f"{NOTE_NAMES[n % 12]}{n // 12 - 1}" for n in range(vmin, vmax + 1)]
-    return None
-
 
 def name_from(monitors):
     """The voice name from name_1 .. name_4: 3 characters each, 7 bits a character, the first in the top bits."""
@@ -269,67 +243,18 @@ class zynthian_widget_vz_riban(zynthian_widget_base.zynthian_widget_base):
                 cv.itemconfigure(self.bar[m], state=tkinter.HIDDEN)
         self.last["bars_empty"] = empty
 
-    # ---- the Edit pages
+    # ---- the module editor
     def update_edit(self, mon):
-        """Highlight the module being edited; name the Edit knobs after what they set, with the texts of its values"""
+        """Highlight the module the Module control selects"""
         try:
-            zctrls = self.processor.controllers_dict
-            target = int(zctrls["edit_target"].value)
-            page = int(zctrls["edit_page"].value)
+            target = int(self.processor.controllers_dict["module"].value)
         except Exception:
             return
-        if self.last.get("edit_target") != target:
-            self.last["edit_target"] = target
-            if 0 <= target < 8:
-                self.widget_canvas.coords(self.edit_box, *self.box_rect[target])
-                self.widget_canvas.itemconfigure(self.edit_box, state=tkinter.NORMAL)
-            else:
-                self.widget_canvas.itemconfigure(self.edit_box, state=tkinter.HIDDEN)
-        if not 0 <= target < len(EDIT_TARGETS) or not 0 <= page < 4:
+        if self.last.get("module") == target:
             return
-        names = EDIT_NAMES[target == 8][page]
-        for k in range(4):
-            zctrl = zctrls.get(f"edit_{k + 1}")
-            if zctrl is None:
-                continue
-            if not hasattr(zctrl, "vz_own_name"):
-                # (kept on the controller: a widget made again later must not take a name it gave for its own)
-                zctrl.vz_own_name = (zctrl.name, zctrl.short_name)
-            field = names[k]
-            vmin, vmax = mon.get(f"edit_{k + 1}_min"), mon.get(f"edit_{k + 1}_max")
-            ranged = (getattr(zctrl, "engine_range", False) and field is not None and vmin is not None
-                      and vmax is not None and zctrl.value_min == int(vmin) and zctrl.value_max == int(vmax))
-            key = (target, page, ranged, vmin, vmax)
-            if self.last.get(f"edit_{k}") == key:
-                continue
-            self.last[f"edit_{k}"] = key
-            self.set_knob_name(zctrl, f"{EDIT_TARGETS[target]} {field}" if ranged else None)
-            if not ranged:
-                continue
-            labels = edit_labels(field, int(vmin), int(vmax))
-            ticks = list(range(int(vmin), int(vmax) + 1)) if labels else None
-            if zctrl.labels == labels and zctrl.ticks == ticks:
-                continue
-            value = zctrl.value
-            zctrl.labels = labels
-            zctrl.ticks = ticks
-            zctrl.label2value = zctrl.value2label = None
-            zctrl._configure()
-            zctrl.is_toggle = False     # (two labels would make it a toggle: it stays a value)
-            zctrl.value = value
-            zctrl.is_dirty = True
-
-    def set_knob_name(self, zctrl, name):
-        """Show an Edit knob as name (what it sets now), or with its own name again (None)"""
-        own_name, own_short = zctrl.vz_own_name
-        name, short = (name, name) if name else (own_name, own_short)
-        if zctrl.short_name == short and zctrl.name == name:
-            return
-        zctrl.name = name
-        zctrl.short_name = short
-        try:
-            zgui_ctrl = self.zyngui_control.get_zgui_controller(zctrl)
-            if zgui_ctrl:
-                zgui_ctrl.set_title(short)
-        except Exception:
-            pass
+        self.last["module"] = target
+        if 0 <= target < 8:
+            self.widget_canvas.coords(self.edit_box, *self.box_rect[target])
+            self.widget_canvas.itemconfigure(self.edit_box, state=tkinter.NORMAL)
+        else:
+            self.widget_canvas.itemconfigure(self.edit_box, state=tkinter.HIDDEN)

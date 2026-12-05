@@ -24,8 +24,9 @@ Status of each section: TODO / AGREED / DONE (implemented and tested on a zynthi
 
 ## Controls (LV2 input ports) — DONE (pages and values checked on zynthian-v5)
 Pages = port groups, 4 controls per page in zynthian. Symbols are stable API. Every control edits a field of the
-current voice (docs/VZ1-DATA.md), in the panel's own units; the rest of the voice (8-step envelopes, key follow,
-velocity, fixed pitch, the name) is kept whole in the state and edited in VZ Editor.
+current voice (docs/VZ1-DATA.md), in the panel's own units; the module editor (below) edits each module's and the
+pitch's envelope, key follow, velocity and detune; the rest (the name) is kept whole in the state and edited in VZ
+Editor.
 
 | Page | Symbol | Name | Range | Default | Unit | Type | Voice field / notes |
 |---|---|---|---|---|---|---|---|
@@ -37,16 +38,24 @@ velocity, fixed pitch, the name) is kept whole in the state and edited in VZ Edi
 | Voice | `octave` | Octave | -2 .. 2 | 0 | | integer | OCTAVE (314) |
 | Voice | `bend` | Bend range | 0 .. 12 | 2 | st | integer | plugin setting (not in the voice: the VZ-1 keeps it in operations) |
 | Voice | `pitch_depth` | Pitch env depth | 0 .. 63 | 0 | | integer | DCO ENV DEPTH (183) |
-| Edit | `edit_target` | Edit | M1 .. M8, PITCH | M1 | | enum | what the Edit values knobs edit (not in the voice) |
-| Edit | `edit_page` | Edit page | ENVELOPE / KEY FOLLOW / VELOCITY / MORE | ENVELOPE | | enum | which fields (below) |
-| Edit | `edit_step` | Step | 1 .. 8 | 1 | | integer | the envelope step; the key follow point (1 .. 6) |
-| Edit values | `edit_1` .. `edit_4` | Edit 1 .. 4 | -1 .. 1 | 0 | | integer, trigger | a nudge: +1 / -1 steps the field; see "The Edit pages" |
 | Lines | `line_a` .. `line_d` | Line A .. D | MIX / PHASE / RING | | | enum | line modes (1..4) |
 | Ext phase | `ext_ab`, `ext_bc`, `ext_cd` | A→B, B→C, C→D | off / on | off | | toggle | EXT PHASE (0); a group of 3 |
-| Module 1 .. 8 | `m1_level` .. | Level | 0 .. 99 | | | integer | DCA ENV DEPTH (175+m); 0 = module OFF |
-| Module 1 .. 8 | `m1_wave` .. | Wave | SINE, SAW1..5, NOISE1, NOISE2 | | | enum | wave (1..4) |
-| Module 1 .. 8 | `m1_coarse` .. | Coarse | -59 .. 59 | 0 | st | integer | DETUNE octave + note (5+2m, 6+2m); a fixed-pitch module keeps its fixed pitch |
-| Module 1 .. 8 | `m1_fine` .. | Fine | 0 .. 63 | 0 | | integer | DETUNE FINE, 1/64 semitone |
+| Module | `module` | Module | M1 .. M8, PITCH | M1 | | enum | the module the knobs below edit, or PITCH (the DCO: the pitch envelope); not in the voice |
+| Module | `mod_level` | Level | 0 .. 99; PITCH 0 .. 63 | | | dynamic | DCA ENV DEPTH (175+m), 0 = module OFF; PITCH: DCO ENV DEPTH (183) |
+| Module | `mod_wave` | Wave | SINE, SAW1..5, NOISE1, NOISE2 | | | dynamic | WAVE FORM (1..4) |
+| Module | `mod_amp_sens` | Amp sens | 0 .. 7 | | | dynamic | AMP SENS (165+m): how much the envelope bias moves the module |
+| Detune | `mod_coarse` | Coarse | -127 .. 127 st; fixed: the key 0 .. 127 | | | dynamic | DETUNE polarity, octave and note (6+2m) |
+| Detune | `mod_fine` | Fine | 0 .. 63 | | | dynamic | DETUNE FINE, 1/64 semitone (5+2m) |
+| Detune | `mod_fixed`, `mod_fix_range` | Fixed, Fix range | OFF / ON; x1 / x16 (fixed only) | | | dynamic | PITCH FIX, RANGE (5+2m) |
+| Envelope | `env_sustain` | Sustain step | OFF, 1 .. 8 | | | dynamic | the step marked sustain (30+18s+m bit 7) |
+| Envelope | `env_end` | End step | 1 .. 8 | | | dynamic | END STEP (165+m, PITCH 173) |
+| Envelope | `env_vel_rate` | Vel rate steps | `--------` .. `12345678` | | | dynamic | the steps VEL RATE speeds up (21+18s+m bit 7) |
+| Envelope | `env_range` | Pitch range | NARROW / WIDE (PITCH only) | | | dynamic | the pitch envelope's range (183 bit 7) |
+| Env 1-2 .. 7-8 | `env_rate_1`, `env_level_1` .. `_8` | Rate 1, Level 1 .. | 0 .. 99; PITCH level -63 .. 63 | | | dynamic | the envelope's steps (21+18s+m, 30+18s+m) |
+| Key follow 1-2 .. 5-6 | `kf_key_1`, `kf_level_1` .. `_6` | KF key 1, KF level 1 .. | C0 .. C9; 0 .. 99, PITCH 0 .. 63 | | | dynamic | DCA KF (184+12m), PITCH: DCO KF (280) |
+| Velocity | `vel_curve`, `vel_sens` | Vel curve, Vel sens | 1 .. 8; 0 .. 31 | | | dynamic | DCA VEL (304+m), PITCH: DCO VEL (312) |
+| Velocity | `vel_rate_curve`, `vel_rate_sens` | Vel rate curve, Vel rate sens | 1 .. 8; 0 .. 31 | | | dynamic | VEL RATE, the whole voice (313) |
+| Rate key follow 1-2 .. 5-6 | `kfr_key_1`, `kfr_rate_1` .. `_6` | Rate KF key 1, Rate KF 1 .. | C0 .. C9; 0 .. 99 | | | dynamic | KF RATE, the whole voice (292) |
 | Vibrato | `vib_wave`, `vib_depth`, `vib_rate`, `vib_delay` | Wave, Depth, Rate, Delay | TRI / SAW UP / SAW DOWN / SQUARE; 0 .. 99 | | | enum / integer | VIBRATO (314..317) |
 | Tremolo | `trem_wave`, `trem_depth`, `trem_rate`, `trem_delay` | Wave, Depth, Rate, Delay | as vibrato | | | enum / integer | TREMOLO (318..321) |
 | After touch | `at_sens` | AT sens | -99 .. 99 | 0 | | integer | plugin setting: MENU 2-03 AFTER TOUCH SENSITIVITY (0: after touch does nothing) |
@@ -59,31 +68,29 @@ velocity, fixed pitch, the name) is kept whole in the state and edited in VZ Edi
 | Part 1 .. 8 | `p1_level` .. `p8_level` | P1 .. P8 level | 0 .. 99 | 99 | | integer | the part's level; 1..4: the operation's patches' LEVEL (sound data byte 12) |
 
 
-25 pages, 102 controls, and 4 hidden inputs `edit_1_set` .. `edit_4_set` (integer, trigger, resting at -1000: the
-host fires a value; zynthian does not show them). The page order: Mode, 4-way split, Voice, Edit, Edit values,
-Lines, Ext phase, Module 1..8, Vibrato, Tremolo, After touch, After touch 2, Part 1..8. The after touch controls are the player's settings, as `bend` (on the VZ-1 they are in NORMAL mode's
+31 pages, 119 controls, and 55 hidden inputs `<sym>_set` (see The module editor). The page order: Mode, 4-way split,
+Voice, Lines, Ext phase, Module, Detune, Envelope, Env 1-2 .. 7-8, Key follow 1-2 .. 5-6, Velocity, Rate key follow
+1-2 .. 5-6, Vibrato, Tremolo, After touch, After touch 2, Part 1..8. The after touch controls are the player's settings, as `bend` (on the VZ-1 they are in NORMAL mode's
 MENU 2-03, not in the voice): the presets leave them, a snapshot keeps them. Channel pressure times the sensitivity
 acts on the destinations switched on, as the firmware's `part_update` (firmware/src/vz1.c); a negative sensitivity
 turns the modulation down (or the pitch the other way).
 
-### The Edit pages
-The voice has hundreds of fields; the fixed pages above give the main ones. The rest are edited through four knobs
-whose meaning the Edit page sets (vz_edit.hpp; the same bytes and values as the firmware's MENU 1, vz_ui.h):
-
-| Edit page | Knob 1 | Knob 2 | Knob 3 | Knob 4 |
-|---|---|---|---|---|
-| ENVELOPE (Step: the step) | Rate 0..99 | Level 0..99 (PITCH -63..63) | Sustain: this step OFF / ON | End step 1..8 |
-| KEY FOLLOW (Step: the point, 1..6) | Key C0..C9 | Level 0..99 (PITCH 0..63) | Rate key (KF RATE, all envelopes) | Rate KF 0..99 |
-| VELOCITY | Curve 1..8 | Sens 0..31 | Rate curve (VEL RATE) | Rate sens 0..31 |
-| MORE | a module: Amp sens 0..7; PITCH: Range NARROW / WIDE | Vel rate: this step OFF / ON | a module: Fixed OFF / ON | a module: Fix range x1 / x16 |
+### The module editor
+The voice has hundreds of fields; the fixed pages give the main ones, the module editor the rest of each module's
+(vz_edit.hpp; the same bytes and values as the firmware's MENU 1, vz_ui.h). Module selects M1 .. M8 or PITCH, and
+the knobs of the pages after it (the `dynamic` rows above) edit that one: each knob has a fixed meaning (Rate 3 is
+always step 3's rate), and what it does not have for the module selected (PITCH: no wave or detune; a module: no
+pitch range; a module not fixed: no fix range) it does not set. Vel rate and Rate key follow are the whole voice's
+(any module shows them). The selection is not in the voice: a preset or a dump leaves it.
 
 Each knob follows zynthian's dynamic range convention (zynthian_engine_jalv.py, `dyn_range_*`, as FM1Player's):
-outputs `edit_N_val`, `edit_N_min`, `edit_N_max` say what it sets now (min == max: nothing), the host sets it through
-`edit_N_set`, and while there is a range zynthian gives the knob that range and value: the encoders, MIDI learn and
-feedback follow the voice, a SysEx dump or a preset included. The widget names the knob after the field ("M2 Rate")
-and labels its values (OFF / ON, the keys). A host without the convention can nudge with `edit_N` (+1 / -1), and
-the native GUI draws the knobs from the outputs. The selections are not in the voice: a preset or a dump leaves
-them.
+outputs `<sym>_val`, `<sym>_min`, `<sym>_max` say its value and range for the module selected (min == max: nothing
+to set), the host sets it through `<sym>_set` (a hidden trigger input, resting at -1000), and while there is a range
+zynthian gives the knob that range and value: the encoders, MIDI learn and feedback follow the voice, a SysEx dump
+or a preset included. The `<sym>_set` port's scale points label the values (SINE .., OFF / ON, x1 / x16, the keys'
+names, the steps); zynthian shows them with the zynthian-ui change that reads them (branch `dyn-range-labels`),
+else the numbers. A host without the convention can nudge with `<sym>` (+1 / -1), and the native GUI draws the
+knobs from the outputs.
 
 ### Modes
 As the VZ-1's (firmware/src/vz1.c `perf_setup`, `note_on`, `in_zone`, `voice_alloc`), in `vz_slot.inc` and
@@ -149,9 +156,9 @@ a dashed box when the module is off. Everything from the outputs. A bar's rectan
 in pixels changes; nothing is touched while no note sounds and the bars are empty.
 
 ## Native GUI (X11, Cairo) — AGREED (built; drawn offline by tests/gui_shot.cpp, not yet in a host)
-The same diagram as the widget, with all 102 controls below it as knobs and selectors, by page (Voice, Lines, Ext
-phase, Vibrato, Tremolo, Module 1..8, then Edit, Edit values, After touch and After touch 2 in a row of their
-own; the Edit values knobs show what they set, from the outputs). Light on the host: everything but the level bars and the notes is drawn
+The same diagram as the widget, with all 119 controls below it as knobs and selectors, by page (Voice, Lines, Ext
+phase, Vibrato, Tremolo, then the other pages, as many a row as fit; the module editor's knobs show their value
+and range from the outputs). Light on the host: everything but the level bars and the notes is drawn
 once into a surface (on the X server) and redrawn only when a control, the layout, the name or the size changes;
 the bars are drawn on top at most 15 times a second, only when one changed; nothing is drawn while the window is
 not on screen (zynthian keeps jalv.gtk3's window hidden until asked; it is checked twice a second).
@@ -168,5 +175,5 @@ The plugin ships in the repository's releases (tags vX.Y, with the firmware): pl
 ## Open questions
 - Sample rate: decided: the engine runs at 44.1 kHz, resampled (see DSP).
 - A memory dump (56 KB of SysEx) may not fit jalv's MIDI buffer; a voice dump (680 bytes) does.
-- Controls edited by SysEx (VZ Editor): an LV2 host owns its input ports, so the knobs keep their old values until
-  the next preset; the sound and the state follow the dump.
+- Controls edited by SysEx (VZ Editor): an LV2 host owns its input ports, so the fixed pages' knobs keep their old
+  values until the next preset; the sound, the state and the module editor's knobs follow the dump.

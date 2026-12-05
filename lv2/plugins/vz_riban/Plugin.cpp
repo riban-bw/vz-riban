@@ -5,10 +5,10 @@
  *   (vz_voice.hpp); a voice dump (SysEx Tone Data 1, as VZ Editor sends it) replaces it whole.
  * - The engine runs at 44.1 kHz as on the FM-1, in blocks of VZ_BLOCK frames; Resampler.hpp converts to the host's
  *   rate. MIDI events take effect at the block they fall in.
- * - The Edit pages (vz_edit.hpp): Edit, Edit page and Step choose a field of the voice for each of the four Edit
- *   knobs. Each knob follows zynthian's dynamic range convention: edit_N_val / _min / _max (outputs) say what it
- *   sets now, edit_N_set (an input the host fires, then rests at -1000) sets it, and edit_N itself is a nudge
- *   (+1 / -1: a step up / down) for a host that can't use the rest.
+ * - The module editor (vz_edit.hpp): Module selects M1..M8 or PITCH; the knobs of the Module, Detune, Envelope,
+ *   Env, Key follow, Velocity and Rate key follow pages edit it. Each follows zynthian's dynamic range convention:
+ *   <sym>_val / _min / _max (outputs) say its value and range for the module selected, <sym>_set (an input the host
+ *   fires, then rests at -1000) sets it, and <sym> itself is a nudge (+1 / -1) for a host that can't use the rest.
  * - The mode (the Mode page), as the VZ-1's (firmware/src/vz1.c perf_setup, note_on):
  *   NORMAL: the voice on every channel, 16 notes.
  *   COMBINATION: the operation (the plugin's second state, "operation": key assign, split points, 4 patches with
@@ -146,18 +146,18 @@ protected:
             applyBend();
         else if (index >= kParamAtSens && index <= kParamAtBias)
             applyMod();
-        else if (index == kParamEditTarget || index == kParamEditPage || index == kParamEditStep)
+        else if (index == kParamModule)
             publishEdit();
-        else if (index >= kParamEdit1 && index <= kParamEdit4)
+        else if (vze::knobOf(index) >= 0)
         {
-            const uint32_t k = index - kParamEdit1;   // a nudge: +1 / -1 steps the field (0: the rest)
-            if (value > 0.5f || value < -0.5f)
-                editSet(k, static_cast<int32_t>(fValues[kParamEdit1Val + 3 * k]) + (value > 0.0f ? 1 : -1));
-        }
-        else if (index >= kParamEdit1Set && index <= kParamEdit4Set)
-        {
-            if (value > -999.5f)                      // (-1000: the rest)
-                editSet(index - kParamEdit1Set, static_cast<int32_t>(std::lround(value)));
+            const uint32_t k = static_cast<uint32_t>(vze::knobOf(index));
+            if (index >= kParamModLevelSet)
+            {
+                if (value > -999.5f)                  // (-1000: the rest)
+                    editSet(k, static_cast<int32_t>(std::lround(value)));
+            }
+            else if (value > 0.5f || value < -0.5f)   // a nudge: +1 / -1 steps the field (0: the rest)
+                editSet(k, static_cast<int32_t>(fValues[vze::valOut(k)]) + (value > 0.0f ? 1 : -1));
         }
         else if (index <= kParamSplit34 || (index >= kParamP1Ch && index <= kParamP8Level))
             modeSet(index, value);
@@ -573,32 +573,26 @@ private:
                      on(kParamAtBias) ? amt : 0);
     }
 
-    // ---- the Edit pages
-    vze::Kind editKind(const uint32_t k) const
-    {
-        return vze::kind(static_cast<uint32_t>(fValues[kParamEditTarget]), static_cast<uint32_t>(fValues[kParamEditPage]), k);
-    }
+    // ---- the module editor
+    uint32_t target() const { return static_cast<uint32_t>(fValues[kParamModule]); }
 
     void editSet(const uint32_t k, const int32_t x)
     {
-        if (vze::set(fVoice, static_cast<uint32_t>(fValues[kParamEditTarget]), editKind(k),
-                     static_cast<uint32_t>(fValues[kParamEditStep]), x))
+        if (vze::set(fVoice, vze::kDyn[k], target(), x))
             loadVoice();   // (now: the outputs show the new value; the sound takes it at once)
     }
 
-    // edit_N_val / _min / _max: what each Edit knob sets now (min == max: nothing)
+    // <sym>_val / _min / _max: each knob's value and range for the module selected (min == max: nothing)
     void publishEdit()
     {
-        const uint32_t target = static_cast<uint32_t>(fValues[kParamEditTarget]);
-        for (uint32_t k = 0; k < vze::kKnobs; ++k)
+        for (uint32_t k = 0; k < vze::kDynCount; ++k)
         {
-            const vze::Kind kind = editKind(k);
             int32_t lo, hi;
-            vze::range(kind, target, lo, hi);
-            fValues[kParamEdit1Val + 3 * k] = static_cast<float>(lo == hi ? 0 : vze::get(fVoice, target, kind,
-                                                                     static_cast<uint32_t>(fValues[kParamEditStep])));
-            fValues[kParamEdit1Min + 3 * k] = static_cast<float>(lo);
-            fValues[kParamEdit1Max + 3 * k] = static_cast<float>(hi);
+            vze::range(fVoice, vze::kDyn[k], target(), lo, hi);
+            float* const out = &fValues[vze::valOut(k)];
+            out[0] = static_cast<float>(lo == hi ? 0 : vze::get(fVoice, vze::kDyn[k], target()));
+            out[1] = static_cast<float>(lo);
+            out[2] = static_cast<float>(hi);
         }
     }
 

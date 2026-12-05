@@ -1,7 +1,7 @@
 /*
  * VZ-riban - the controls (ParamDefs.hpp) as fields of a VZ voice (336 bytes, docs/VZ1-DATA.md), in the panel's own
  * units (the same conversions as firmware/src/vz_store.h), and the VZ-1's voice dump (Tone Data 1).
- * Shared by the DSP and the native GUI. No allocation: safe on the audio thread.
+ * (The modules' fields: vz_edit.hpp.) Shared by the DSP and the native GUI. No allocation: safe on the audio thread.
  *
  * Copyright (C) 2026 riban
  * License: GPL-3.0-only
@@ -30,37 +30,9 @@ static inline int clampi(const float v, const int lo, const int hi)
     return i < lo ? lo : i > hi ? hi : i;
 }
 
-// module m (0..7): its wave's bits in its line's byte (1..4): M1, M3.. bits 2-0, M2, M4.. bits 5-3
-static inline uint32_t waveShift(const uint32_t m) { return (m & 1u) ? 3u : 0u; }
-
-static inline bool isFixed(const uint8_t* v, const uint32_t m) { return (v[5 + 2 * m] & 0x02u) != 0; }
-
 // The value of control `id` in voice v
 static inline float get(const uint8_t* v, const uint32_t id)
 {
-    if (id >= kParamM1Level && id <= kParamM8Fine)
-    {
-        const uint32_t m = (id - kParamM1Level) / 4, k = (id - kParamM1Level) % 4;
-        switch (k)
-        {
-        case 0: {  // level: DCA ENV DEPTH, 0 = OFF
-            const uint8_t b = v[175 + m];
-            const int depth = 99 - static_cast<int>(b & 0x7Fu);
-            return (b & 0x80u) || depth < 0 ? 0.0f : static_cast<float>(depth);
-        }
-        case 1:
-            return static_cast<float>((v[1 + m / 2] >> waveShift(m)) & 7u);
-        case 2: {
-            if (isFixed(v, m))
-                return 0.0f;
-            const int n = v[6 + 2 * m] & 0x7F;
-            const int c = (v[6 + 2 * m] & 0x80u) ? n : -n;
-            return static_cast<float>(c < -59 ? -59 : c > 59 ? 59 : c);
-        }
-        default:
-            return isFixed(v, m) ? 0.0f : static_cast<float>(v[5 + 2 * m] >> 2);
-        }
-    }
     switch (id)
     {
     case kParamLevel: { const int l = 99 - v[174]; return static_cast<float>(l < 0 ? 0 : l); }
@@ -89,36 +61,6 @@ static inline bool set(uint8_t* v, const uint32_t id, const float value)
 {
     uint8_t before[kVoiceLen];
     std::memcpy(before, v, kVoiceLen);
-    if (id >= kParamM1Level && id <= kParamM8Fine)
-    {
-        const uint32_t m = (id - kParamM1Level) / 4, k = (id - kParamM1Level) % 4;
-        switch (k)
-        {
-        case 0: {
-            const int depth = clampi(value, 0, 99);
-            v[175 + m] = depth ? static_cast<uint8_t>(99 - depth) : static_cast<uint8_t>(0x80u | 0x7Fu);
-            break;
-        }
-        case 1: {
-            const uint32_t s = waveShift(m);
-            uint8_t& b = v[1 + m / 2];
-            b = static_cast<uint8_t>((b & ~(7u << s)) | (static_cast<uint32_t>(clampi(value, 0, 7)) << s));
-            break;
-        }
-        case 2:
-            if (!isFixed(v, m))  // a fixed-pitch module keeps its pitch (set in VZ Editor)
-            {
-                const int c = clampi(value, -59, 59);
-                v[6 + 2 * m] = static_cast<uint8_t>((c >= 0 ? 0x80u : 0u) | static_cast<uint32_t>(c < 0 ? -c : c));
-            }
-            break;
-        default:
-            if (!isFixed(v, m))
-                v[5 + 2 * m] = static_cast<uint8_t>((v[5 + 2 * m] & 3u) | (static_cast<uint32_t>(clampi(value, 0, 63)) << 2));
-            break;
-        }
-        return std::memcmp(before, v, kVoiceLen) != 0;
-    }
     switch (id)
     {
     case kParamLevel: v[174] = static_cast<uint8_t>(99 - clampi(value, 0, 99)); break;
@@ -154,11 +96,21 @@ static inline bool set(uint8_t* v, const uint32_t id, const float value)
 static constexpr uint32_t kNumInputs = kParamNotes;   // the controls; the outputs follow
 static constexpr uint32_t kOpLen = 100;                // an operation (docs/VZ1-DATA.md): a combination's data
 
-// A control that is a field of the voice (the others: bend range, the mode and its parts, the Edit pages, which say
-// what to edit, and after touch)
+// A control that is a field of the voice (the others: bend range, the mode and its parts, the module editor, whose
+// knobs follow the module selected and show the voice through their outputs, and after touch)
 static inline bool inVoice(const uint32_t id)
 {
-    return id >= kParamLevel && id <= kParamTremDelay && id != kParamBend && !(id >= kParamEditTarget && id <= kParamEdit4);
+    switch (id)
+    {
+    case kParamLevel: case kParamOctave: case kParamPitchDepth:
+    case kParamLineA: case kParamLineB: case kParamLineC: case kParamLineD:
+    case kParamExtAb: case kParamExtBc: case kParamExtCd:
+    case kParamVibWave: case kParamVibDepth: case kParamVibRate: case kParamVibDelay:
+    case kParamTremWave: case kParamTremDepth: case kParamTremRate: case kParamTremDelay:
+        return true;
+    default:
+        return false;
+    }
 }
 
 // The `layout` output: line modes (2 bits each), EXT PHASE (3 bits), modules on (8 bits) — SPEC.md

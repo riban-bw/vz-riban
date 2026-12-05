@@ -35,14 +35,6 @@
       "name": "Voice"
     },
     {
-      "symbol": "edit",
-      "name": "Edit"
-    },
-    {
-      "symbol": "edit_values",
-      "name": "Edit values"
-    },
-    {
       "symbol": "lines",
       "name": "Lines"
     },
@@ -51,44 +43,60 @@
       "name": "Ext phase"
     },
     {
-      "symbol": "m1",
-      "name": "Module 1",
-      "class": "oscillator"
+      "symbol": "module",
+      "name": "Module"
     },
     {
-      "symbol": "m2",
-      "name": "Module 2",
-      "class": "oscillator"
+      "symbol": "detune",
+      "name": "Detune"
     },
     {
-      "symbol": "m3",
-      "name": "Module 3",
-      "class": "oscillator"
+      "symbol": "env",
+      "name": "Envelope"
     },
     {
-      "symbol": "m4",
-      "name": "Module 4",
-      "class": "oscillator"
+      "symbol": "env12",
+      "name": "Env 1-2"
     },
     {
-      "symbol": "m5",
-      "name": "Module 5",
-      "class": "oscillator"
+      "symbol": "env34",
+      "name": "Env 3-4"
     },
     {
-      "symbol": "m6",
-      "name": "Module 6",
-      "class": "oscillator"
+      "symbol": "env56",
+      "name": "Env 5-6"
     },
     {
-      "symbol": "m7",
-      "name": "Module 7",
-      "class": "oscillator"
+      "symbol": "env78",
+      "name": "Env 7-8"
     },
     {
-      "symbol": "m8",
-      "name": "Module 8",
-      "class": "oscillator"
+      "symbol": "kf12",
+      "name": "Key follow 1-2"
+    },
+    {
+      "symbol": "kf34",
+      "name": "Key follow 3-4"
+    },
+    {
+      "symbol": "kf56",
+      "name": "Key follow 5-6"
+    },
+    {
+      "symbol": "vel",
+      "name": "Velocity"
+    },
+    {
+      "symbol": "kfr12",
+      "name": "Rate key follow 1-2"
+    },
+    {
+      "symbol": "kfr34",
+      "name": "Rate key follow 3-4"
+    },
+    {
+      "symbol": "kfr56",
+      "name": "Rate key follow 5-6"
     },
     {
       "symbol": "vib",
@@ -269,100 +277,6 @@
       ]
     },
     {
-      "symbol": "edit_target",
-      "name": "Edit",
-      "min": 0,
-      "max": 8,
-      "def": 0,
-      "group": "edit",
-      "hints": [
-        "integer"
-      ],
-      "enum": [
-        "M1",
-        "M2",
-        "M3",
-        "M4",
-        "M5",
-        "M6",
-        "M7",
-        "M8",
-        "PITCH"
-      ]
-    },
-    {
-      "symbol": "edit_page",
-      "name": "Edit page",
-      "min": 0,
-      "max": 3,
-      "def": 0,
-      "group": "edit",
-      "hints": [
-        "integer"
-      ],
-      "enum": [
-        "ENVELOPE",
-        "KEY FOLLOW",
-        "VELOCITY",
-        "MORE"
-      ]
-    },
-    {
-      "symbol": "edit_step",
-      "name": "Step",
-      "min": 1,
-      "max": 8,
-      "def": 1,
-      "group": "edit",
-      "hints": [
-        "integer"
-      ]
-    },
-    {
-      "symbol": "edit_1",
-      "name": "Edit 1",
-      "min": -1,
-      "max": 1,
-      "def": 0,
-      "group": "edit_values",
-      "hints": [
-        "integer"
-      ]
-    },
-    {
-      "symbol": "edit_2",
-      "name": "Edit 2",
-      "min": -1,
-      "max": 1,
-      "def": 0,
-      "group": "edit_values",
-      "hints": [
-        "integer"
-      ]
-    },
-    {
-      "symbol": "edit_3",
-      "name": "Edit 3",
-      "min": -1,
-      "max": 1,
-      "def": 0,
-      "group": "edit_values",
-      "hints": [
-        "integer"
-      ]
-    },
-    {
-      "symbol": "edit_4",
-      "name": "Edit 4",
-      "min": -1,
-      "max": 1,
-      "def": 0,
-      "group": "edit_values",
-      "hints": [
-        "integer"
-      ]
-    },
-    {
       "symbol": "line_a",
       "name": "Line A",
       "min": 0,
@@ -460,441 +374,628 @@
       ]
     },
     {
-      "symbol": "m1_level",
-      "name": "M1 level",
+      "symbol": "module",
+      "name": "Module",
       "min": 0,
-      "max": 99,
-      "def": 99,
-      "group": "m1",
-      "hints": [
-        "integer"
-      ]
-    },
-    {
-      "symbol": "m1_wave",
-      "name": "M1 wave",
-      "min": 0,
-      "max": 7,
+      "max": 8,
       "def": 0,
-      "group": "m1",
+      "group": "module",
       "hints": [
         "integer"
       ],
       "enum": [
-        "SINE",
-        "SAW1",
-        "SAW2",
-        "SAW3",
-        "SAW4",
-        "SAW5",
-        "NOISE1",
-        "NOISE2"
+        "M1",
+        "M2",
+        "M3",
+        "M4",
+        "M5",
+        "M6",
+        "M7",
+        "M8",
+        "PITCH"
       ]
     },
     {
-      "symbol": "m1_coarse",
-      "name": "M1 coarse",
-      "min": -59,
-      "max": 59,
+      "symbol": "mod_level",
+      "name": "Level",
+      "min": -1,
+      "max": 1,
       "def": 0,
-      "group": "m1",
-      "hints": [
-        "integer"
-      ],
-      "unit": "st"
-    },
-    {
-      "symbol": "m1_fine",
-      "name": "M1 fine",
-      "min": 0,
-      "max": 63,
-      "def": 0,
-      "group": "m1",
+      "group": "module",
       "hints": [
         "integer"
       ]
     },
     {
-      "symbol": "m2_level",
-      "name": "M2 level",
-      "min": 0,
-      "max": 99,
+      "symbol": "mod_wave",
+      "name": "Wave",
+      "min": -1,
+      "max": 1,
       "def": 0,
-      "group": "m2",
+      "group": "module",
       "hints": [
         "integer"
       ]
     },
     {
-      "symbol": "m2_wave",
-      "name": "M2 wave",
-      "min": 0,
-      "max": 7,
+      "symbol": "mod_amp_sens",
+      "name": "Amp sens",
+      "min": -1,
+      "max": 1,
       "def": 0,
-      "group": "m2",
-      "hints": [
-        "integer"
-      ],
-      "enum": [
-        "SINE",
-        "SAW1",
-        "SAW2",
-        "SAW3",
-        "SAW4",
-        "SAW5",
-        "NOISE1",
-        "NOISE2"
-      ]
-    },
-    {
-      "symbol": "m2_coarse",
-      "name": "M2 coarse",
-      "min": -59,
-      "max": 59,
-      "def": 0,
-      "group": "m2",
-      "hints": [
-        "integer"
-      ],
-      "unit": "st"
-    },
-    {
-      "symbol": "m2_fine",
-      "name": "M2 fine",
-      "min": 0,
-      "max": 63,
-      "def": 0,
-      "group": "m2",
+      "group": "module",
       "hints": [
         "integer"
       ]
     },
     {
-      "symbol": "m3_level",
-      "name": "M3 level",
-      "min": 0,
-      "max": 99,
+      "symbol": "mod_coarse",
+      "name": "Coarse",
+      "min": -1,
+      "max": 1,
       "def": 0,
-      "group": "m3",
+      "group": "detune",
       "hints": [
         "integer"
       ]
     },
     {
-      "symbol": "m3_wave",
-      "name": "M3 wave",
-      "min": 0,
-      "max": 7,
+      "symbol": "mod_fine",
+      "name": "Fine",
+      "min": -1,
+      "max": 1,
       "def": 0,
-      "group": "m3",
-      "hints": [
-        "integer"
-      ],
-      "enum": [
-        "SINE",
-        "SAW1",
-        "SAW2",
-        "SAW3",
-        "SAW4",
-        "SAW5",
-        "NOISE1",
-        "NOISE2"
-      ]
-    },
-    {
-      "symbol": "m3_coarse",
-      "name": "M3 coarse",
-      "min": -59,
-      "max": 59,
-      "def": 0,
-      "group": "m3",
-      "hints": [
-        "integer"
-      ],
-      "unit": "st"
-    },
-    {
-      "symbol": "m3_fine",
-      "name": "M3 fine",
-      "min": 0,
-      "max": 63,
-      "def": 0,
-      "group": "m3",
+      "group": "detune",
       "hints": [
         "integer"
       ]
     },
     {
-      "symbol": "m4_level",
-      "name": "M4 level",
-      "min": 0,
-      "max": 99,
+      "symbol": "mod_fixed",
+      "name": "Fixed",
+      "min": -1,
+      "max": 1,
       "def": 0,
-      "group": "m4",
+      "group": "detune",
       "hints": [
         "integer"
       ]
     },
     {
-      "symbol": "m4_wave",
-      "name": "M4 wave",
-      "min": 0,
-      "max": 7,
+      "symbol": "mod_fix_range",
+      "name": "Fix range",
+      "min": -1,
+      "max": 1,
       "def": 0,
-      "group": "m4",
-      "hints": [
-        "integer"
-      ],
-      "enum": [
-        "SINE",
-        "SAW1",
-        "SAW2",
-        "SAW3",
-        "SAW4",
-        "SAW5",
-        "NOISE1",
-        "NOISE2"
-      ]
-    },
-    {
-      "symbol": "m4_coarse",
-      "name": "M4 coarse",
-      "min": -59,
-      "max": 59,
-      "def": 0,
-      "group": "m4",
-      "hints": [
-        "integer"
-      ],
-      "unit": "st"
-    },
-    {
-      "symbol": "m4_fine",
-      "name": "M4 fine",
-      "min": 0,
-      "max": 63,
-      "def": 0,
-      "group": "m4",
+      "group": "detune",
       "hints": [
         "integer"
       ]
     },
     {
-      "symbol": "m5_level",
-      "name": "M5 level",
-      "min": 0,
-      "max": 99,
+      "symbol": "env_sustain",
+      "name": "Sustain step",
+      "min": -1,
+      "max": 1,
       "def": 0,
-      "group": "m5",
+      "group": "env",
       "hints": [
         "integer"
       ]
     },
     {
-      "symbol": "m5_wave",
-      "name": "M5 wave",
-      "min": 0,
-      "max": 7,
+      "symbol": "env_end",
+      "name": "End step",
+      "min": -1,
+      "max": 1,
       "def": 0,
-      "group": "m5",
-      "hints": [
-        "integer"
-      ],
-      "enum": [
-        "SINE",
-        "SAW1",
-        "SAW2",
-        "SAW3",
-        "SAW4",
-        "SAW5",
-        "NOISE1",
-        "NOISE2"
-      ]
-    },
-    {
-      "symbol": "m5_coarse",
-      "name": "M5 coarse",
-      "min": -59,
-      "max": 59,
-      "def": 0,
-      "group": "m5",
-      "hints": [
-        "integer"
-      ],
-      "unit": "st"
-    },
-    {
-      "symbol": "m5_fine",
-      "name": "M5 fine",
-      "min": 0,
-      "max": 63,
-      "def": 0,
-      "group": "m5",
+      "group": "env",
       "hints": [
         "integer"
       ]
     },
     {
-      "symbol": "m6_level",
-      "name": "M6 level",
-      "min": 0,
-      "max": 99,
+      "symbol": "env_vel_rate",
+      "name": "Vel rate steps",
+      "min": -1,
+      "max": 1,
       "def": 0,
-      "group": "m6",
+      "group": "env",
       "hints": [
         "integer"
       ]
     },
     {
-      "symbol": "m6_wave",
-      "name": "M6 wave",
-      "min": 0,
-      "max": 7,
+      "symbol": "env_range",
+      "name": "Pitch range",
+      "min": -1,
+      "max": 1,
       "def": 0,
-      "group": "m6",
-      "hints": [
-        "integer"
-      ],
-      "enum": [
-        "SINE",
-        "SAW1",
-        "SAW2",
-        "SAW3",
-        "SAW4",
-        "SAW5",
-        "NOISE1",
-        "NOISE2"
-      ]
-    },
-    {
-      "symbol": "m6_coarse",
-      "name": "M6 coarse",
-      "min": -59,
-      "max": 59,
-      "def": 0,
-      "group": "m6",
-      "hints": [
-        "integer"
-      ],
-      "unit": "st"
-    },
-    {
-      "symbol": "m6_fine",
-      "name": "M6 fine",
-      "min": 0,
-      "max": 63,
-      "def": 0,
-      "group": "m6",
+      "group": "env",
       "hints": [
         "integer"
       ]
     },
     {
-      "symbol": "m7_level",
-      "name": "M7 level",
-      "min": 0,
-      "max": 99,
+      "symbol": "env_rate_1",
+      "name": "Rate 1",
+      "min": -1,
+      "max": 1,
       "def": 0,
-      "group": "m7",
+      "group": "env12",
       "hints": [
         "integer"
       ]
     },
     {
-      "symbol": "m7_wave",
-      "name": "M7 wave",
-      "min": 0,
-      "max": 7,
+      "symbol": "env_level_1",
+      "name": "Level 1",
+      "min": -1,
+      "max": 1,
       "def": 0,
-      "group": "m7",
-      "hints": [
-        "integer"
-      ],
-      "enum": [
-        "SINE",
-        "SAW1",
-        "SAW2",
-        "SAW3",
-        "SAW4",
-        "SAW5",
-        "NOISE1",
-        "NOISE2"
-      ]
-    },
-    {
-      "symbol": "m7_coarse",
-      "name": "M7 coarse",
-      "min": -59,
-      "max": 59,
-      "def": 0,
-      "group": "m7",
-      "hints": [
-        "integer"
-      ],
-      "unit": "st"
-    },
-    {
-      "symbol": "m7_fine",
-      "name": "M7 fine",
-      "min": 0,
-      "max": 63,
-      "def": 0,
-      "group": "m7",
+      "group": "env12",
       "hints": [
         "integer"
       ]
     },
     {
-      "symbol": "m8_level",
-      "name": "M8 level",
-      "min": 0,
-      "max": 99,
+      "symbol": "env_rate_2",
+      "name": "Rate 2",
+      "min": -1,
+      "max": 1,
       "def": 0,
-      "group": "m8",
+      "group": "env12",
       "hints": [
         "integer"
       ]
     },
     {
-      "symbol": "m8_wave",
-      "name": "M8 wave",
-      "min": 0,
-      "max": 7,
+      "symbol": "env_level_2",
+      "name": "Level 2",
+      "min": -1,
+      "max": 1,
       "def": 0,
-      "group": "m8",
+      "group": "env12",
       "hints": [
         "integer"
-      ],
-      "enum": [
-        "SINE",
-        "SAW1",
-        "SAW2",
-        "SAW3",
-        "SAW4",
-        "SAW5",
-        "NOISE1",
-        "NOISE2"
       ]
     },
     {
-      "symbol": "m8_coarse",
-      "name": "M8 coarse",
-      "min": -59,
-      "max": 59,
+      "symbol": "env_rate_3",
+      "name": "Rate 3",
+      "min": -1,
+      "max": 1,
       "def": 0,
-      "group": "m8",
+      "group": "env34",
       "hints": [
         "integer"
-      ],
-      "unit": "st"
+      ]
     },
     {
-      "symbol": "m8_fine",
-      "name": "M8 fine",
-      "min": 0,
-      "max": 63,
+      "symbol": "env_level_3",
+      "name": "Level 3",
+      "min": -1,
+      "max": 1,
       "def": 0,
-      "group": "m8",
+      "group": "env34",
+      "hints": [
+        "integer"
+      ]
+    },
+    {
+      "symbol": "env_rate_4",
+      "name": "Rate 4",
+      "min": -1,
+      "max": 1,
+      "def": 0,
+      "group": "env34",
+      "hints": [
+        "integer"
+      ]
+    },
+    {
+      "symbol": "env_level_4",
+      "name": "Level 4",
+      "min": -1,
+      "max": 1,
+      "def": 0,
+      "group": "env34",
+      "hints": [
+        "integer"
+      ]
+    },
+    {
+      "symbol": "env_rate_5",
+      "name": "Rate 5",
+      "min": -1,
+      "max": 1,
+      "def": 0,
+      "group": "env56",
+      "hints": [
+        "integer"
+      ]
+    },
+    {
+      "symbol": "env_level_5",
+      "name": "Level 5",
+      "min": -1,
+      "max": 1,
+      "def": 0,
+      "group": "env56",
+      "hints": [
+        "integer"
+      ]
+    },
+    {
+      "symbol": "env_rate_6",
+      "name": "Rate 6",
+      "min": -1,
+      "max": 1,
+      "def": 0,
+      "group": "env56",
+      "hints": [
+        "integer"
+      ]
+    },
+    {
+      "symbol": "env_level_6",
+      "name": "Level 6",
+      "min": -1,
+      "max": 1,
+      "def": 0,
+      "group": "env56",
+      "hints": [
+        "integer"
+      ]
+    },
+    {
+      "symbol": "env_rate_7",
+      "name": "Rate 7",
+      "min": -1,
+      "max": 1,
+      "def": 0,
+      "group": "env78",
+      "hints": [
+        "integer"
+      ]
+    },
+    {
+      "symbol": "env_level_7",
+      "name": "Level 7",
+      "min": -1,
+      "max": 1,
+      "def": 0,
+      "group": "env78",
+      "hints": [
+        "integer"
+      ]
+    },
+    {
+      "symbol": "env_rate_8",
+      "name": "Rate 8",
+      "min": -1,
+      "max": 1,
+      "def": 0,
+      "group": "env78",
+      "hints": [
+        "integer"
+      ]
+    },
+    {
+      "symbol": "env_level_8",
+      "name": "Level 8",
+      "min": -1,
+      "max": 1,
+      "def": 0,
+      "group": "env78",
+      "hints": [
+        "integer"
+      ]
+    },
+    {
+      "symbol": "kf_key_1",
+      "name": "KF key 1",
+      "min": -1,
+      "max": 1,
+      "def": 0,
+      "group": "kf12",
+      "hints": [
+        "integer"
+      ]
+    },
+    {
+      "symbol": "kf_level_1",
+      "name": "KF level 1",
+      "min": -1,
+      "max": 1,
+      "def": 0,
+      "group": "kf12",
+      "hints": [
+        "integer"
+      ]
+    },
+    {
+      "symbol": "kf_key_2",
+      "name": "KF key 2",
+      "min": -1,
+      "max": 1,
+      "def": 0,
+      "group": "kf12",
+      "hints": [
+        "integer"
+      ]
+    },
+    {
+      "symbol": "kf_level_2",
+      "name": "KF level 2",
+      "min": -1,
+      "max": 1,
+      "def": 0,
+      "group": "kf12",
+      "hints": [
+        "integer"
+      ]
+    },
+    {
+      "symbol": "kf_key_3",
+      "name": "KF key 3",
+      "min": -1,
+      "max": 1,
+      "def": 0,
+      "group": "kf34",
+      "hints": [
+        "integer"
+      ]
+    },
+    {
+      "symbol": "kf_level_3",
+      "name": "KF level 3",
+      "min": -1,
+      "max": 1,
+      "def": 0,
+      "group": "kf34",
+      "hints": [
+        "integer"
+      ]
+    },
+    {
+      "symbol": "kf_key_4",
+      "name": "KF key 4",
+      "min": -1,
+      "max": 1,
+      "def": 0,
+      "group": "kf34",
+      "hints": [
+        "integer"
+      ]
+    },
+    {
+      "symbol": "kf_level_4",
+      "name": "KF level 4",
+      "min": -1,
+      "max": 1,
+      "def": 0,
+      "group": "kf34",
+      "hints": [
+        "integer"
+      ]
+    },
+    {
+      "symbol": "kf_key_5",
+      "name": "KF key 5",
+      "min": -1,
+      "max": 1,
+      "def": 0,
+      "group": "kf56",
+      "hints": [
+        "integer"
+      ]
+    },
+    {
+      "symbol": "kf_level_5",
+      "name": "KF level 5",
+      "min": -1,
+      "max": 1,
+      "def": 0,
+      "group": "kf56",
+      "hints": [
+        "integer"
+      ]
+    },
+    {
+      "symbol": "kf_key_6",
+      "name": "KF key 6",
+      "min": -1,
+      "max": 1,
+      "def": 0,
+      "group": "kf56",
+      "hints": [
+        "integer"
+      ]
+    },
+    {
+      "symbol": "kf_level_6",
+      "name": "KF level 6",
+      "min": -1,
+      "max": 1,
+      "def": 0,
+      "group": "kf56",
+      "hints": [
+        "integer"
+      ]
+    },
+    {
+      "symbol": "vel_curve",
+      "name": "Vel curve",
+      "min": -1,
+      "max": 1,
+      "def": 0,
+      "group": "vel",
+      "hints": [
+        "integer"
+      ]
+    },
+    {
+      "symbol": "vel_sens",
+      "name": "Vel sens",
+      "min": -1,
+      "max": 1,
+      "def": 0,
+      "group": "vel",
+      "hints": [
+        "integer"
+      ]
+    },
+    {
+      "symbol": "vel_rate_curve",
+      "name": "Vel rate curve",
+      "min": -1,
+      "max": 1,
+      "def": 0,
+      "group": "vel",
+      "hints": [
+        "integer"
+      ]
+    },
+    {
+      "symbol": "vel_rate_sens",
+      "name": "Vel rate sens",
+      "min": -1,
+      "max": 1,
+      "def": 0,
+      "group": "vel",
+      "hints": [
+        "integer"
+      ]
+    },
+    {
+      "symbol": "kfr_key_1",
+      "name": "Rate KF key 1",
+      "min": -1,
+      "max": 1,
+      "def": 0,
+      "group": "kfr12",
+      "hints": [
+        "integer"
+      ]
+    },
+    {
+      "symbol": "kfr_rate_1",
+      "name": "Rate KF 1",
+      "min": -1,
+      "max": 1,
+      "def": 0,
+      "group": "kfr12",
+      "hints": [
+        "integer"
+      ]
+    },
+    {
+      "symbol": "kfr_key_2",
+      "name": "Rate KF key 2",
+      "min": -1,
+      "max": 1,
+      "def": 0,
+      "group": "kfr12",
+      "hints": [
+        "integer"
+      ]
+    },
+    {
+      "symbol": "kfr_rate_2",
+      "name": "Rate KF 2",
+      "min": -1,
+      "max": 1,
+      "def": 0,
+      "group": "kfr12",
+      "hints": [
+        "integer"
+      ]
+    },
+    {
+      "symbol": "kfr_key_3",
+      "name": "Rate KF key 3",
+      "min": -1,
+      "max": 1,
+      "def": 0,
+      "group": "kfr34",
+      "hints": [
+        "integer"
+      ]
+    },
+    {
+      "symbol": "kfr_rate_3",
+      "name": "Rate KF 3",
+      "min": -1,
+      "max": 1,
+      "def": 0,
+      "group": "kfr34",
+      "hints": [
+        "integer"
+      ]
+    },
+    {
+      "symbol": "kfr_key_4",
+      "name": "Rate KF key 4",
+      "min": -1,
+      "max": 1,
+      "def": 0,
+      "group": "kfr34",
+      "hints": [
+        "integer"
+      ]
+    },
+    {
+      "symbol": "kfr_rate_4",
+      "name": "Rate KF 4",
+      "min": -1,
+      "max": 1,
+      "def": 0,
+      "group": "kfr34",
+      "hints": [
+        "integer"
+      ]
+    },
+    {
+      "symbol": "kfr_key_5",
+      "name": "Rate KF key 5",
+      "min": -1,
+      "max": 1,
+      "def": 0,
+      "group": "kfr56",
+      "hints": [
+        "integer"
+      ]
+    },
+    {
+      "symbol": "kfr_rate_5",
+      "name": "Rate KF 5",
+      "min": -1,
+      "max": 1,
+      "def": 0,
+      "group": "kfr56",
+      "hints": [
+        "integer"
+      ]
+    },
+    {
+      "symbol": "kfr_key_6",
+      "name": "Rate KF key 6",
+      "min": -1,
+      "max": 1,
+      "def": 0,
+      "group": "kfr56",
+      "hints": [
+        "integer"
+      ]
+    },
+    {
+      "symbol": "kfr_rate_6",
+      "name": "Rate KF 6",
+      "min": -1,
+      "max": 1,
+      "def": 0,
+      "group": "kfr56",
       "hints": [
         "integer"
       ]
@@ -1430,40 +1531,550 @@
       ]
     },
     {
-      "symbol": "edit_1_set",
-      "name": "Edit 1 set",
+      "symbol": "mod_level_set",
+      "name": "Level set",
       "min": -1000,
-      "max": 127,
+      "max": 255,
       "def": -1000,
       "hints": [
         "integer"
       ]
     },
     {
-      "symbol": "edit_2_set",
-      "name": "Edit 2 set",
+      "symbol": "mod_wave_set",
+      "name": "Wave set",
       "min": -1000,
-      "max": 127,
+      "max": 255,
       "def": -1000,
       "hints": [
         "integer"
       ]
     },
     {
-      "symbol": "edit_3_set",
-      "name": "Edit 3 set",
+      "symbol": "mod_amp_sens_set",
+      "name": "Amp sens set",
       "min": -1000,
-      "max": 127,
+      "max": 255,
       "def": -1000,
       "hints": [
         "integer"
       ]
     },
     {
-      "symbol": "edit_4_set",
-      "name": "Edit 4 set",
+      "symbol": "mod_coarse_set",
+      "name": "Coarse set",
       "min": -1000,
-      "max": 127,
+      "max": 255,
+      "def": -1000,
+      "hints": [
+        "integer"
+      ]
+    },
+    {
+      "symbol": "mod_fine_set",
+      "name": "Fine set",
+      "min": -1000,
+      "max": 255,
+      "def": -1000,
+      "hints": [
+        "integer"
+      ]
+    },
+    {
+      "symbol": "mod_fixed_set",
+      "name": "Fixed set",
+      "min": -1000,
+      "max": 255,
+      "def": -1000,
+      "hints": [
+        "integer"
+      ]
+    },
+    {
+      "symbol": "mod_fix_range_set",
+      "name": "Fix range set",
+      "min": -1000,
+      "max": 255,
+      "def": -1000,
+      "hints": [
+        "integer"
+      ]
+    },
+    {
+      "symbol": "env_sustain_set",
+      "name": "Sustain step set",
+      "min": -1000,
+      "max": 255,
+      "def": -1000,
+      "hints": [
+        "integer"
+      ]
+    },
+    {
+      "symbol": "env_end_set",
+      "name": "End step set",
+      "min": -1000,
+      "max": 255,
+      "def": -1000,
+      "hints": [
+        "integer"
+      ]
+    },
+    {
+      "symbol": "env_vel_rate_set",
+      "name": "Vel rate steps set",
+      "min": -1000,
+      "max": 255,
+      "def": -1000,
+      "hints": [
+        "integer"
+      ]
+    },
+    {
+      "symbol": "env_range_set",
+      "name": "Pitch range set",
+      "min": -1000,
+      "max": 255,
+      "def": -1000,
+      "hints": [
+        "integer"
+      ]
+    },
+    {
+      "symbol": "env_rate_1_set",
+      "name": "Rate 1 set",
+      "min": -1000,
+      "max": 255,
+      "def": -1000,
+      "hints": [
+        "integer"
+      ]
+    },
+    {
+      "symbol": "env_level_1_set",
+      "name": "Level 1 set",
+      "min": -1000,
+      "max": 255,
+      "def": -1000,
+      "hints": [
+        "integer"
+      ]
+    },
+    {
+      "symbol": "env_rate_2_set",
+      "name": "Rate 2 set",
+      "min": -1000,
+      "max": 255,
+      "def": -1000,
+      "hints": [
+        "integer"
+      ]
+    },
+    {
+      "symbol": "env_level_2_set",
+      "name": "Level 2 set",
+      "min": -1000,
+      "max": 255,
+      "def": -1000,
+      "hints": [
+        "integer"
+      ]
+    },
+    {
+      "symbol": "env_rate_3_set",
+      "name": "Rate 3 set",
+      "min": -1000,
+      "max": 255,
+      "def": -1000,
+      "hints": [
+        "integer"
+      ]
+    },
+    {
+      "symbol": "env_level_3_set",
+      "name": "Level 3 set",
+      "min": -1000,
+      "max": 255,
+      "def": -1000,
+      "hints": [
+        "integer"
+      ]
+    },
+    {
+      "symbol": "env_rate_4_set",
+      "name": "Rate 4 set",
+      "min": -1000,
+      "max": 255,
+      "def": -1000,
+      "hints": [
+        "integer"
+      ]
+    },
+    {
+      "symbol": "env_level_4_set",
+      "name": "Level 4 set",
+      "min": -1000,
+      "max": 255,
+      "def": -1000,
+      "hints": [
+        "integer"
+      ]
+    },
+    {
+      "symbol": "env_rate_5_set",
+      "name": "Rate 5 set",
+      "min": -1000,
+      "max": 255,
+      "def": -1000,
+      "hints": [
+        "integer"
+      ]
+    },
+    {
+      "symbol": "env_level_5_set",
+      "name": "Level 5 set",
+      "min": -1000,
+      "max": 255,
+      "def": -1000,
+      "hints": [
+        "integer"
+      ]
+    },
+    {
+      "symbol": "env_rate_6_set",
+      "name": "Rate 6 set",
+      "min": -1000,
+      "max": 255,
+      "def": -1000,
+      "hints": [
+        "integer"
+      ]
+    },
+    {
+      "symbol": "env_level_6_set",
+      "name": "Level 6 set",
+      "min": -1000,
+      "max": 255,
+      "def": -1000,
+      "hints": [
+        "integer"
+      ]
+    },
+    {
+      "symbol": "env_rate_7_set",
+      "name": "Rate 7 set",
+      "min": -1000,
+      "max": 255,
+      "def": -1000,
+      "hints": [
+        "integer"
+      ]
+    },
+    {
+      "symbol": "env_level_7_set",
+      "name": "Level 7 set",
+      "min": -1000,
+      "max": 255,
+      "def": -1000,
+      "hints": [
+        "integer"
+      ]
+    },
+    {
+      "symbol": "env_rate_8_set",
+      "name": "Rate 8 set",
+      "min": -1000,
+      "max": 255,
+      "def": -1000,
+      "hints": [
+        "integer"
+      ]
+    },
+    {
+      "symbol": "env_level_8_set",
+      "name": "Level 8 set",
+      "min": -1000,
+      "max": 255,
+      "def": -1000,
+      "hints": [
+        "integer"
+      ]
+    },
+    {
+      "symbol": "kf_key_1_set",
+      "name": "KF key 1 set",
+      "min": -1000,
+      "max": 255,
+      "def": -1000,
+      "hints": [
+        "integer"
+      ]
+    },
+    {
+      "symbol": "kf_level_1_set",
+      "name": "KF level 1 set",
+      "min": -1000,
+      "max": 255,
+      "def": -1000,
+      "hints": [
+        "integer"
+      ]
+    },
+    {
+      "symbol": "kf_key_2_set",
+      "name": "KF key 2 set",
+      "min": -1000,
+      "max": 255,
+      "def": -1000,
+      "hints": [
+        "integer"
+      ]
+    },
+    {
+      "symbol": "kf_level_2_set",
+      "name": "KF level 2 set",
+      "min": -1000,
+      "max": 255,
+      "def": -1000,
+      "hints": [
+        "integer"
+      ]
+    },
+    {
+      "symbol": "kf_key_3_set",
+      "name": "KF key 3 set",
+      "min": -1000,
+      "max": 255,
+      "def": -1000,
+      "hints": [
+        "integer"
+      ]
+    },
+    {
+      "symbol": "kf_level_3_set",
+      "name": "KF level 3 set",
+      "min": -1000,
+      "max": 255,
+      "def": -1000,
+      "hints": [
+        "integer"
+      ]
+    },
+    {
+      "symbol": "kf_key_4_set",
+      "name": "KF key 4 set",
+      "min": -1000,
+      "max": 255,
+      "def": -1000,
+      "hints": [
+        "integer"
+      ]
+    },
+    {
+      "symbol": "kf_level_4_set",
+      "name": "KF level 4 set",
+      "min": -1000,
+      "max": 255,
+      "def": -1000,
+      "hints": [
+        "integer"
+      ]
+    },
+    {
+      "symbol": "kf_key_5_set",
+      "name": "KF key 5 set",
+      "min": -1000,
+      "max": 255,
+      "def": -1000,
+      "hints": [
+        "integer"
+      ]
+    },
+    {
+      "symbol": "kf_level_5_set",
+      "name": "KF level 5 set",
+      "min": -1000,
+      "max": 255,
+      "def": -1000,
+      "hints": [
+        "integer"
+      ]
+    },
+    {
+      "symbol": "kf_key_6_set",
+      "name": "KF key 6 set",
+      "min": -1000,
+      "max": 255,
+      "def": -1000,
+      "hints": [
+        "integer"
+      ]
+    },
+    {
+      "symbol": "kf_level_6_set",
+      "name": "KF level 6 set",
+      "min": -1000,
+      "max": 255,
+      "def": -1000,
+      "hints": [
+        "integer"
+      ]
+    },
+    {
+      "symbol": "vel_curve_set",
+      "name": "Vel curve set",
+      "min": -1000,
+      "max": 255,
+      "def": -1000,
+      "hints": [
+        "integer"
+      ]
+    },
+    {
+      "symbol": "vel_sens_set",
+      "name": "Vel sens set",
+      "min": -1000,
+      "max": 255,
+      "def": -1000,
+      "hints": [
+        "integer"
+      ]
+    },
+    {
+      "symbol": "vel_rate_curve_set",
+      "name": "Vel rate curve set",
+      "min": -1000,
+      "max": 255,
+      "def": -1000,
+      "hints": [
+        "integer"
+      ]
+    },
+    {
+      "symbol": "vel_rate_sens_set",
+      "name": "Vel rate sens set",
+      "min": -1000,
+      "max": 255,
+      "def": -1000,
+      "hints": [
+        "integer"
+      ]
+    },
+    {
+      "symbol": "kfr_key_1_set",
+      "name": "Rate KF key 1 set",
+      "min": -1000,
+      "max": 255,
+      "def": -1000,
+      "hints": [
+        "integer"
+      ]
+    },
+    {
+      "symbol": "kfr_rate_1_set",
+      "name": "Rate KF 1 set",
+      "min": -1000,
+      "max": 255,
+      "def": -1000,
+      "hints": [
+        "integer"
+      ]
+    },
+    {
+      "symbol": "kfr_key_2_set",
+      "name": "Rate KF key 2 set",
+      "min": -1000,
+      "max": 255,
+      "def": -1000,
+      "hints": [
+        "integer"
+      ]
+    },
+    {
+      "symbol": "kfr_rate_2_set",
+      "name": "Rate KF 2 set",
+      "min": -1000,
+      "max": 255,
+      "def": -1000,
+      "hints": [
+        "integer"
+      ]
+    },
+    {
+      "symbol": "kfr_key_3_set",
+      "name": "Rate KF key 3 set",
+      "min": -1000,
+      "max": 255,
+      "def": -1000,
+      "hints": [
+        "integer"
+      ]
+    },
+    {
+      "symbol": "kfr_rate_3_set",
+      "name": "Rate KF 3 set",
+      "min": -1000,
+      "max": 255,
+      "def": -1000,
+      "hints": [
+        "integer"
+      ]
+    },
+    {
+      "symbol": "kfr_key_4_set",
+      "name": "Rate KF key 4 set",
+      "min": -1000,
+      "max": 255,
+      "def": -1000,
+      "hints": [
+        "integer"
+      ]
+    },
+    {
+      "symbol": "kfr_rate_4_set",
+      "name": "Rate KF 4 set",
+      "min": -1000,
+      "max": 255,
+      "def": -1000,
+      "hints": [
+        "integer"
+      ]
+    },
+    {
+      "symbol": "kfr_key_5_set",
+      "name": "Rate KF key 5 set",
+      "min": -1000,
+      "max": 255,
+      "def": -1000,
+      "hints": [
+        "integer"
+      ]
+    },
+    {
+      "symbol": "kfr_rate_5_set",
+      "name": "Rate KF 5 set",
+      "min": -1000,
+      "max": 255,
+      "def": -1000,
+      "hints": [
+        "integer"
+      ]
+    },
+    {
+      "symbol": "kfr_key_6_set",
+      "name": "Rate KF key 6 set",
+      "min": -1000,
+      "max": 255,
+      "def": -1000,
+      "hints": [
+        "integer"
+      ]
+    },
+    {
+      "symbol": "kfr_rate_6_set",
+      "name": "Rate KF 6 set",
+      "min": -1000,
+      "max": 255,
       "def": -1000,
       "hints": [
         "integer"
@@ -1588,120 +2199,1650 @@
       ]
     },
     {
-      "symbol": "edit_1_val",
-      "name": "Edit 1 value",
-      "min": -63,
-      "max": 127,
+      "symbol": "mod_level_val",
+      "name": "Level value",
+      "min": -128,
+      "max": 255,
       "def": 0,
       "hints": [
         "integer"
       ]
     },
     {
-      "symbol": "edit_1_min",
-      "name": "Edit 1 min",
-      "min": -63,
-      "max": 127,
+      "symbol": "mod_level_min",
+      "name": "Level min",
+      "min": -128,
+      "max": 255,
       "def": 0,
       "hints": [
         "integer"
       ]
     },
     {
-      "symbol": "edit_1_max",
-      "name": "Edit 1 max",
-      "min": -63,
-      "max": 127,
+      "symbol": "mod_level_max",
+      "name": "Level max",
+      "min": -128,
+      "max": 255,
       "def": 0,
       "hints": [
         "integer"
       ]
     },
     {
-      "symbol": "edit_2_val",
-      "name": "Edit 2 value",
-      "min": -63,
-      "max": 127,
+      "symbol": "mod_wave_val",
+      "name": "Wave value",
+      "min": -128,
+      "max": 255,
       "def": 0,
       "hints": [
         "integer"
       ]
     },
     {
-      "symbol": "edit_2_min",
-      "name": "Edit 2 min",
-      "min": -63,
-      "max": 127,
+      "symbol": "mod_wave_min",
+      "name": "Wave min",
+      "min": -128,
+      "max": 255,
       "def": 0,
       "hints": [
         "integer"
       ]
     },
     {
-      "symbol": "edit_2_max",
-      "name": "Edit 2 max",
-      "min": -63,
-      "max": 127,
+      "symbol": "mod_wave_max",
+      "name": "Wave max",
+      "min": -128,
+      "max": 255,
       "def": 0,
       "hints": [
         "integer"
       ]
     },
     {
-      "symbol": "edit_3_val",
-      "name": "Edit 3 value",
-      "min": -63,
-      "max": 127,
+      "symbol": "mod_amp_sens_val",
+      "name": "Amp sens value",
+      "min": -128,
+      "max": 255,
       "def": 0,
       "hints": [
         "integer"
       ]
     },
     {
-      "symbol": "edit_3_min",
-      "name": "Edit 3 min",
-      "min": -63,
-      "max": 127,
+      "symbol": "mod_amp_sens_min",
+      "name": "Amp sens min",
+      "min": -128,
+      "max": 255,
       "def": 0,
       "hints": [
         "integer"
       ]
     },
     {
-      "symbol": "edit_3_max",
-      "name": "Edit 3 max",
-      "min": -63,
-      "max": 127,
+      "symbol": "mod_amp_sens_max",
+      "name": "Amp sens max",
+      "min": -128,
+      "max": 255,
       "def": 0,
       "hints": [
         "integer"
       ]
     },
     {
-      "symbol": "edit_4_val",
-      "name": "Edit 4 value",
-      "min": -63,
-      "max": 127,
+      "symbol": "mod_coarse_val",
+      "name": "Coarse value",
+      "min": -128,
+      "max": 255,
       "def": 0,
       "hints": [
         "integer"
       ]
     },
     {
-      "symbol": "edit_4_min",
-      "name": "Edit 4 min",
-      "min": -63,
-      "max": 127,
+      "symbol": "mod_coarse_min",
+      "name": "Coarse min",
+      "min": -128,
+      "max": 255,
       "def": 0,
       "hints": [
         "integer"
       ]
     },
     {
-      "symbol": "edit_4_max",
-      "name": "Edit 4 max",
-      "min": -63,
-      "max": 127,
+      "symbol": "mod_coarse_max",
+      "name": "Coarse max",
+      "min": -128,
+      "max": 255,
+      "def": 0,
+      "hints": [
+        "integer"
+      ]
+    },
+    {
+      "symbol": "mod_fine_val",
+      "name": "Fine value",
+      "min": -128,
+      "max": 255,
+      "def": 0,
+      "hints": [
+        "integer"
+      ]
+    },
+    {
+      "symbol": "mod_fine_min",
+      "name": "Fine min",
+      "min": -128,
+      "max": 255,
+      "def": 0,
+      "hints": [
+        "integer"
+      ]
+    },
+    {
+      "symbol": "mod_fine_max",
+      "name": "Fine max",
+      "min": -128,
+      "max": 255,
+      "def": 0,
+      "hints": [
+        "integer"
+      ]
+    },
+    {
+      "symbol": "mod_fixed_val",
+      "name": "Fixed value",
+      "min": -128,
+      "max": 255,
+      "def": 0,
+      "hints": [
+        "integer"
+      ]
+    },
+    {
+      "symbol": "mod_fixed_min",
+      "name": "Fixed min",
+      "min": -128,
+      "max": 255,
+      "def": 0,
+      "hints": [
+        "integer"
+      ]
+    },
+    {
+      "symbol": "mod_fixed_max",
+      "name": "Fixed max",
+      "min": -128,
+      "max": 255,
+      "def": 0,
+      "hints": [
+        "integer"
+      ]
+    },
+    {
+      "symbol": "mod_fix_range_val",
+      "name": "Fix range value",
+      "min": -128,
+      "max": 255,
+      "def": 0,
+      "hints": [
+        "integer"
+      ]
+    },
+    {
+      "symbol": "mod_fix_range_min",
+      "name": "Fix range min",
+      "min": -128,
+      "max": 255,
+      "def": 0,
+      "hints": [
+        "integer"
+      ]
+    },
+    {
+      "symbol": "mod_fix_range_max",
+      "name": "Fix range max",
+      "min": -128,
+      "max": 255,
+      "def": 0,
+      "hints": [
+        "integer"
+      ]
+    },
+    {
+      "symbol": "env_sustain_val",
+      "name": "Sustain step value",
+      "min": -128,
+      "max": 255,
+      "def": 0,
+      "hints": [
+        "integer"
+      ]
+    },
+    {
+      "symbol": "env_sustain_min",
+      "name": "Sustain step min",
+      "min": -128,
+      "max": 255,
+      "def": 0,
+      "hints": [
+        "integer"
+      ]
+    },
+    {
+      "symbol": "env_sustain_max",
+      "name": "Sustain step max",
+      "min": -128,
+      "max": 255,
+      "def": 0,
+      "hints": [
+        "integer"
+      ]
+    },
+    {
+      "symbol": "env_end_val",
+      "name": "End step value",
+      "min": -128,
+      "max": 255,
+      "def": 0,
+      "hints": [
+        "integer"
+      ]
+    },
+    {
+      "symbol": "env_end_min",
+      "name": "End step min",
+      "min": -128,
+      "max": 255,
+      "def": 0,
+      "hints": [
+        "integer"
+      ]
+    },
+    {
+      "symbol": "env_end_max",
+      "name": "End step max",
+      "min": -128,
+      "max": 255,
+      "def": 0,
+      "hints": [
+        "integer"
+      ]
+    },
+    {
+      "symbol": "env_vel_rate_val",
+      "name": "Vel rate steps value",
+      "min": -128,
+      "max": 255,
+      "def": 0,
+      "hints": [
+        "integer"
+      ]
+    },
+    {
+      "symbol": "env_vel_rate_min",
+      "name": "Vel rate steps min",
+      "min": -128,
+      "max": 255,
+      "def": 0,
+      "hints": [
+        "integer"
+      ]
+    },
+    {
+      "symbol": "env_vel_rate_max",
+      "name": "Vel rate steps max",
+      "min": -128,
+      "max": 255,
+      "def": 0,
+      "hints": [
+        "integer"
+      ]
+    },
+    {
+      "symbol": "env_range_val",
+      "name": "Pitch range value",
+      "min": -128,
+      "max": 255,
+      "def": 0,
+      "hints": [
+        "integer"
+      ]
+    },
+    {
+      "symbol": "env_range_min",
+      "name": "Pitch range min",
+      "min": -128,
+      "max": 255,
+      "def": 0,
+      "hints": [
+        "integer"
+      ]
+    },
+    {
+      "symbol": "env_range_max",
+      "name": "Pitch range max",
+      "min": -128,
+      "max": 255,
+      "def": 0,
+      "hints": [
+        "integer"
+      ]
+    },
+    {
+      "symbol": "env_rate_1_val",
+      "name": "Rate 1 value",
+      "min": -128,
+      "max": 255,
+      "def": 0,
+      "hints": [
+        "integer"
+      ]
+    },
+    {
+      "symbol": "env_rate_1_min",
+      "name": "Rate 1 min",
+      "min": -128,
+      "max": 255,
+      "def": 0,
+      "hints": [
+        "integer"
+      ]
+    },
+    {
+      "symbol": "env_rate_1_max",
+      "name": "Rate 1 max",
+      "min": -128,
+      "max": 255,
+      "def": 0,
+      "hints": [
+        "integer"
+      ]
+    },
+    {
+      "symbol": "env_level_1_val",
+      "name": "Level 1 value",
+      "min": -128,
+      "max": 255,
+      "def": 0,
+      "hints": [
+        "integer"
+      ]
+    },
+    {
+      "symbol": "env_level_1_min",
+      "name": "Level 1 min",
+      "min": -128,
+      "max": 255,
+      "def": 0,
+      "hints": [
+        "integer"
+      ]
+    },
+    {
+      "symbol": "env_level_1_max",
+      "name": "Level 1 max",
+      "min": -128,
+      "max": 255,
+      "def": 0,
+      "hints": [
+        "integer"
+      ]
+    },
+    {
+      "symbol": "env_rate_2_val",
+      "name": "Rate 2 value",
+      "min": -128,
+      "max": 255,
+      "def": 0,
+      "hints": [
+        "integer"
+      ]
+    },
+    {
+      "symbol": "env_rate_2_min",
+      "name": "Rate 2 min",
+      "min": -128,
+      "max": 255,
+      "def": 0,
+      "hints": [
+        "integer"
+      ]
+    },
+    {
+      "symbol": "env_rate_2_max",
+      "name": "Rate 2 max",
+      "min": -128,
+      "max": 255,
+      "def": 0,
+      "hints": [
+        "integer"
+      ]
+    },
+    {
+      "symbol": "env_level_2_val",
+      "name": "Level 2 value",
+      "min": -128,
+      "max": 255,
+      "def": 0,
+      "hints": [
+        "integer"
+      ]
+    },
+    {
+      "symbol": "env_level_2_min",
+      "name": "Level 2 min",
+      "min": -128,
+      "max": 255,
+      "def": 0,
+      "hints": [
+        "integer"
+      ]
+    },
+    {
+      "symbol": "env_level_2_max",
+      "name": "Level 2 max",
+      "min": -128,
+      "max": 255,
+      "def": 0,
+      "hints": [
+        "integer"
+      ]
+    },
+    {
+      "symbol": "env_rate_3_val",
+      "name": "Rate 3 value",
+      "min": -128,
+      "max": 255,
+      "def": 0,
+      "hints": [
+        "integer"
+      ]
+    },
+    {
+      "symbol": "env_rate_3_min",
+      "name": "Rate 3 min",
+      "min": -128,
+      "max": 255,
+      "def": 0,
+      "hints": [
+        "integer"
+      ]
+    },
+    {
+      "symbol": "env_rate_3_max",
+      "name": "Rate 3 max",
+      "min": -128,
+      "max": 255,
+      "def": 0,
+      "hints": [
+        "integer"
+      ]
+    },
+    {
+      "symbol": "env_level_3_val",
+      "name": "Level 3 value",
+      "min": -128,
+      "max": 255,
+      "def": 0,
+      "hints": [
+        "integer"
+      ]
+    },
+    {
+      "symbol": "env_level_3_min",
+      "name": "Level 3 min",
+      "min": -128,
+      "max": 255,
+      "def": 0,
+      "hints": [
+        "integer"
+      ]
+    },
+    {
+      "symbol": "env_level_3_max",
+      "name": "Level 3 max",
+      "min": -128,
+      "max": 255,
+      "def": 0,
+      "hints": [
+        "integer"
+      ]
+    },
+    {
+      "symbol": "env_rate_4_val",
+      "name": "Rate 4 value",
+      "min": -128,
+      "max": 255,
+      "def": 0,
+      "hints": [
+        "integer"
+      ]
+    },
+    {
+      "symbol": "env_rate_4_min",
+      "name": "Rate 4 min",
+      "min": -128,
+      "max": 255,
+      "def": 0,
+      "hints": [
+        "integer"
+      ]
+    },
+    {
+      "symbol": "env_rate_4_max",
+      "name": "Rate 4 max",
+      "min": -128,
+      "max": 255,
+      "def": 0,
+      "hints": [
+        "integer"
+      ]
+    },
+    {
+      "symbol": "env_level_4_val",
+      "name": "Level 4 value",
+      "min": -128,
+      "max": 255,
+      "def": 0,
+      "hints": [
+        "integer"
+      ]
+    },
+    {
+      "symbol": "env_level_4_min",
+      "name": "Level 4 min",
+      "min": -128,
+      "max": 255,
+      "def": 0,
+      "hints": [
+        "integer"
+      ]
+    },
+    {
+      "symbol": "env_level_4_max",
+      "name": "Level 4 max",
+      "min": -128,
+      "max": 255,
+      "def": 0,
+      "hints": [
+        "integer"
+      ]
+    },
+    {
+      "symbol": "env_rate_5_val",
+      "name": "Rate 5 value",
+      "min": -128,
+      "max": 255,
+      "def": 0,
+      "hints": [
+        "integer"
+      ]
+    },
+    {
+      "symbol": "env_rate_5_min",
+      "name": "Rate 5 min",
+      "min": -128,
+      "max": 255,
+      "def": 0,
+      "hints": [
+        "integer"
+      ]
+    },
+    {
+      "symbol": "env_rate_5_max",
+      "name": "Rate 5 max",
+      "min": -128,
+      "max": 255,
+      "def": 0,
+      "hints": [
+        "integer"
+      ]
+    },
+    {
+      "symbol": "env_level_5_val",
+      "name": "Level 5 value",
+      "min": -128,
+      "max": 255,
+      "def": 0,
+      "hints": [
+        "integer"
+      ]
+    },
+    {
+      "symbol": "env_level_5_min",
+      "name": "Level 5 min",
+      "min": -128,
+      "max": 255,
+      "def": 0,
+      "hints": [
+        "integer"
+      ]
+    },
+    {
+      "symbol": "env_level_5_max",
+      "name": "Level 5 max",
+      "min": -128,
+      "max": 255,
+      "def": 0,
+      "hints": [
+        "integer"
+      ]
+    },
+    {
+      "symbol": "env_rate_6_val",
+      "name": "Rate 6 value",
+      "min": -128,
+      "max": 255,
+      "def": 0,
+      "hints": [
+        "integer"
+      ]
+    },
+    {
+      "symbol": "env_rate_6_min",
+      "name": "Rate 6 min",
+      "min": -128,
+      "max": 255,
+      "def": 0,
+      "hints": [
+        "integer"
+      ]
+    },
+    {
+      "symbol": "env_rate_6_max",
+      "name": "Rate 6 max",
+      "min": -128,
+      "max": 255,
+      "def": 0,
+      "hints": [
+        "integer"
+      ]
+    },
+    {
+      "symbol": "env_level_6_val",
+      "name": "Level 6 value",
+      "min": -128,
+      "max": 255,
+      "def": 0,
+      "hints": [
+        "integer"
+      ]
+    },
+    {
+      "symbol": "env_level_6_min",
+      "name": "Level 6 min",
+      "min": -128,
+      "max": 255,
+      "def": 0,
+      "hints": [
+        "integer"
+      ]
+    },
+    {
+      "symbol": "env_level_6_max",
+      "name": "Level 6 max",
+      "min": -128,
+      "max": 255,
+      "def": 0,
+      "hints": [
+        "integer"
+      ]
+    },
+    {
+      "symbol": "env_rate_7_val",
+      "name": "Rate 7 value",
+      "min": -128,
+      "max": 255,
+      "def": 0,
+      "hints": [
+        "integer"
+      ]
+    },
+    {
+      "symbol": "env_rate_7_min",
+      "name": "Rate 7 min",
+      "min": -128,
+      "max": 255,
+      "def": 0,
+      "hints": [
+        "integer"
+      ]
+    },
+    {
+      "symbol": "env_rate_7_max",
+      "name": "Rate 7 max",
+      "min": -128,
+      "max": 255,
+      "def": 0,
+      "hints": [
+        "integer"
+      ]
+    },
+    {
+      "symbol": "env_level_7_val",
+      "name": "Level 7 value",
+      "min": -128,
+      "max": 255,
+      "def": 0,
+      "hints": [
+        "integer"
+      ]
+    },
+    {
+      "symbol": "env_level_7_min",
+      "name": "Level 7 min",
+      "min": -128,
+      "max": 255,
+      "def": 0,
+      "hints": [
+        "integer"
+      ]
+    },
+    {
+      "symbol": "env_level_7_max",
+      "name": "Level 7 max",
+      "min": -128,
+      "max": 255,
+      "def": 0,
+      "hints": [
+        "integer"
+      ]
+    },
+    {
+      "symbol": "env_rate_8_val",
+      "name": "Rate 8 value",
+      "min": -128,
+      "max": 255,
+      "def": 0,
+      "hints": [
+        "integer"
+      ]
+    },
+    {
+      "symbol": "env_rate_8_min",
+      "name": "Rate 8 min",
+      "min": -128,
+      "max": 255,
+      "def": 0,
+      "hints": [
+        "integer"
+      ]
+    },
+    {
+      "symbol": "env_rate_8_max",
+      "name": "Rate 8 max",
+      "min": -128,
+      "max": 255,
+      "def": 0,
+      "hints": [
+        "integer"
+      ]
+    },
+    {
+      "symbol": "env_level_8_val",
+      "name": "Level 8 value",
+      "min": -128,
+      "max": 255,
+      "def": 0,
+      "hints": [
+        "integer"
+      ]
+    },
+    {
+      "symbol": "env_level_8_min",
+      "name": "Level 8 min",
+      "min": -128,
+      "max": 255,
+      "def": 0,
+      "hints": [
+        "integer"
+      ]
+    },
+    {
+      "symbol": "env_level_8_max",
+      "name": "Level 8 max",
+      "min": -128,
+      "max": 255,
+      "def": 0,
+      "hints": [
+        "integer"
+      ]
+    },
+    {
+      "symbol": "kf_key_1_val",
+      "name": "KF key 1 value",
+      "min": -128,
+      "max": 255,
+      "def": 0,
+      "hints": [
+        "integer"
+      ]
+    },
+    {
+      "symbol": "kf_key_1_min",
+      "name": "KF key 1 min",
+      "min": -128,
+      "max": 255,
+      "def": 0,
+      "hints": [
+        "integer"
+      ]
+    },
+    {
+      "symbol": "kf_key_1_max",
+      "name": "KF key 1 max",
+      "min": -128,
+      "max": 255,
+      "def": 0,
+      "hints": [
+        "integer"
+      ]
+    },
+    {
+      "symbol": "kf_level_1_val",
+      "name": "KF level 1 value",
+      "min": -128,
+      "max": 255,
+      "def": 0,
+      "hints": [
+        "integer"
+      ]
+    },
+    {
+      "symbol": "kf_level_1_min",
+      "name": "KF level 1 min",
+      "min": -128,
+      "max": 255,
+      "def": 0,
+      "hints": [
+        "integer"
+      ]
+    },
+    {
+      "symbol": "kf_level_1_max",
+      "name": "KF level 1 max",
+      "min": -128,
+      "max": 255,
+      "def": 0,
+      "hints": [
+        "integer"
+      ]
+    },
+    {
+      "symbol": "kf_key_2_val",
+      "name": "KF key 2 value",
+      "min": -128,
+      "max": 255,
+      "def": 0,
+      "hints": [
+        "integer"
+      ]
+    },
+    {
+      "symbol": "kf_key_2_min",
+      "name": "KF key 2 min",
+      "min": -128,
+      "max": 255,
+      "def": 0,
+      "hints": [
+        "integer"
+      ]
+    },
+    {
+      "symbol": "kf_key_2_max",
+      "name": "KF key 2 max",
+      "min": -128,
+      "max": 255,
+      "def": 0,
+      "hints": [
+        "integer"
+      ]
+    },
+    {
+      "symbol": "kf_level_2_val",
+      "name": "KF level 2 value",
+      "min": -128,
+      "max": 255,
+      "def": 0,
+      "hints": [
+        "integer"
+      ]
+    },
+    {
+      "symbol": "kf_level_2_min",
+      "name": "KF level 2 min",
+      "min": -128,
+      "max": 255,
+      "def": 0,
+      "hints": [
+        "integer"
+      ]
+    },
+    {
+      "symbol": "kf_level_2_max",
+      "name": "KF level 2 max",
+      "min": -128,
+      "max": 255,
+      "def": 0,
+      "hints": [
+        "integer"
+      ]
+    },
+    {
+      "symbol": "kf_key_3_val",
+      "name": "KF key 3 value",
+      "min": -128,
+      "max": 255,
+      "def": 0,
+      "hints": [
+        "integer"
+      ]
+    },
+    {
+      "symbol": "kf_key_3_min",
+      "name": "KF key 3 min",
+      "min": -128,
+      "max": 255,
+      "def": 0,
+      "hints": [
+        "integer"
+      ]
+    },
+    {
+      "symbol": "kf_key_3_max",
+      "name": "KF key 3 max",
+      "min": -128,
+      "max": 255,
+      "def": 0,
+      "hints": [
+        "integer"
+      ]
+    },
+    {
+      "symbol": "kf_level_3_val",
+      "name": "KF level 3 value",
+      "min": -128,
+      "max": 255,
+      "def": 0,
+      "hints": [
+        "integer"
+      ]
+    },
+    {
+      "symbol": "kf_level_3_min",
+      "name": "KF level 3 min",
+      "min": -128,
+      "max": 255,
+      "def": 0,
+      "hints": [
+        "integer"
+      ]
+    },
+    {
+      "symbol": "kf_level_3_max",
+      "name": "KF level 3 max",
+      "min": -128,
+      "max": 255,
+      "def": 0,
+      "hints": [
+        "integer"
+      ]
+    },
+    {
+      "symbol": "kf_key_4_val",
+      "name": "KF key 4 value",
+      "min": -128,
+      "max": 255,
+      "def": 0,
+      "hints": [
+        "integer"
+      ]
+    },
+    {
+      "symbol": "kf_key_4_min",
+      "name": "KF key 4 min",
+      "min": -128,
+      "max": 255,
+      "def": 0,
+      "hints": [
+        "integer"
+      ]
+    },
+    {
+      "symbol": "kf_key_4_max",
+      "name": "KF key 4 max",
+      "min": -128,
+      "max": 255,
+      "def": 0,
+      "hints": [
+        "integer"
+      ]
+    },
+    {
+      "symbol": "kf_level_4_val",
+      "name": "KF level 4 value",
+      "min": -128,
+      "max": 255,
+      "def": 0,
+      "hints": [
+        "integer"
+      ]
+    },
+    {
+      "symbol": "kf_level_4_min",
+      "name": "KF level 4 min",
+      "min": -128,
+      "max": 255,
+      "def": 0,
+      "hints": [
+        "integer"
+      ]
+    },
+    {
+      "symbol": "kf_level_4_max",
+      "name": "KF level 4 max",
+      "min": -128,
+      "max": 255,
+      "def": 0,
+      "hints": [
+        "integer"
+      ]
+    },
+    {
+      "symbol": "kf_key_5_val",
+      "name": "KF key 5 value",
+      "min": -128,
+      "max": 255,
+      "def": 0,
+      "hints": [
+        "integer"
+      ]
+    },
+    {
+      "symbol": "kf_key_5_min",
+      "name": "KF key 5 min",
+      "min": -128,
+      "max": 255,
+      "def": 0,
+      "hints": [
+        "integer"
+      ]
+    },
+    {
+      "symbol": "kf_key_5_max",
+      "name": "KF key 5 max",
+      "min": -128,
+      "max": 255,
+      "def": 0,
+      "hints": [
+        "integer"
+      ]
+    },
+    {
+      "symbol": "kf_level_5_val",
+      "name": "KF level 5 value",
+      "min": -128,
+      "max": 255,
+      "def": 0,
+      "hints": [
+        "integer"
+      ]
+    },
+    {
+      "symbol": "kf_level_5_min",
+      "name": "KF level 5 min",
+      "min": -128,
+      "max": 255,
+      "def": 0,
+      "hints": [
+        "integer"
+      ]
+    },
+    {
+      "symbol": "kf_level_5_max",
+      "name": "KF level 5 max",
+      "min": -128,
+      "max": 255,
+      "def": 0,
+      "hints": [
+        "integer"
+      ]
+    },
+    {
+      "symbol": "kf_key_6_val",
+      "name": "KF key 6 value",
+      "min": -128,
+      "max": 255,
+      "def": 0,
+      "hints": [
+        "integer"
+      ]
+    },
+    {
+      "symbol": "kf_key_6_min",
+      "name": "KF key 6 min",
+      "min": -128,
+      "max": 255,
+      "def": 0,
+      "hints": [
+        "integer"
+      ]
+    },
+    {
+      "symbol": "kf_key_6_max",
+      "name": "KF key 6 max",
+      "min": -128,
+      "max": 255,
+      "def": 0,
+      "hints": [
+        "integer"
+      ]
+    },
+    {
+      "symbol": "kf_level_6_val",
+      "name": "KF level 6 value",
+      "min": -128,
+      "max": 255,
+      "def": 0,
+      "hints": [
+        "integer"
+      ]
+    },
+    {
+      "symbol": "kf_level_6_min",
+      "name": "KF level 6 min",
+      "min": -128,
+      "max": 255,
+      "def": 0,
+      "hints": [
+        "integer"
+      ]
+    },
+    {
+      "symbol": "kf_level_6_max",
+      "name": "KF level 6 max",
+      "min": -128,
+      "max": 255,
+      "def": 0,
+      "hints": [
+        "integer"
+      ]
+    },
+    {
+      "symbol": "vel_curve_val",
+      "name": "Vel curve value",
+      "min": -128,
+      "max": 255,
+      "def": 0,
+      "hints": [
+        "integer"
+      ]
+    },
+    {
+      "symbol": "vel_curve_min",
+      "name": "Vel curve min",
+      "min": -128,
+      "max": 255,
+      "def": 0,
+      "hints": [
+        "integer"
+      ]
+    },
+    {
+      "symbol": "vel_curve_max",
+      "name": "Vel curve max",
+      "min": -128,
+      "max": 255,
+      "def": 0,
+      "hints": [
+        "integer"
+      ]
+    },
+    {
+      "symbol": "vel_sens_val",
+      "name": "Vel sens value",
+      "min": -128,
+      "max": 255,
+      "def": 0,
+      "hints": [
+        "integer"
+      ]
+    },
+    {
+      "symbol": "vel_sens_min",
+      "name": "Vel sens min",
+      "min": -128,
+      "max": 255,
+      "def": 0,
+      "hints": [
+        "integer"
+      ]
+    },
+    {
+      "symbol": "vel_sens_max",
+      "name": "Vel sens max",
+      "min": -128,
+      "max": 255,
+      "def": 0,
+      "hints": [
+        "integer"
+      ]
+    },
+    {
+      "symbol": "vel_rate_curve_val",
+      "name": "Vel rate curve value",
+      "min": -128,
+      "max": 255,
+      "def": 0,
+      "hints": [
+        "integer"
+      ]
+    },
+    {
+      "symbol": "vel_rate_curve_min",
+      "name": "Vel rate curve min",
+      "min": -128,
+      "max": 255,
+      "def": 0,
+      "hints": [
+        "integer"
+      ]
+    },
+    {
+      "symbol": "vel_rate_curve_max",
+      "name": "Vel rate curve max",
+      "min": -128,
+      "max": 255,
+      "def": 0,
+      "hints": [
+        "integer"
+      ]
+    },
+    {
+      "symbol": "vel_rate_sens_val",
+      "name": "Vel rate sens value",
+      "min": -128,
+      "max": 255,
+      "def": 0,
+      "hints": [
+        "integer"
+      ]
+    },
+    {
+      "symbol": "vel_rate_sens_min",
+      "name": "Vel rate sens min",
+      "min": -128,
+      "max": 255,
+      "def": 0,
+      "hints": [
+        "integer"
+      ]
+    },
+    {
+      "symbol": "vel_rate_sens_max",
+      "name": "Vel rate sens max",
+      "min": -128,
+      "max": 255,
+      "def": 0,
+      "hints": [
+        "integer"
+      ]
+    },
+    {
+      "symbol": "kfr_key_1_val",
+      "name": "Rate KF key 1 value",
+      "min": -128,
+      "max": 255,
+      "def": 0,
+      "hints": [
+        "integer"
+      ]
+    },
+    {
+      "symbol": "kfr_key_1_min",
+      "name": "Rate KF key 1 min",
+      "min": -128,
+      "max": 255,
+      "def": 0,
+      "hints": [
+        "integer"
+      ]
+    },
+    {
+      "symbol": "kfr_key_1_max",
+      "name": "Rate KF key 1 max",
+      "min": -128,
+      "max": 255,
+      "def": 0,
+      "hints": [
+        "integer"
+      ]
+    },
+    {
+      "symbol": "kfr_rate_1_val",
+      "name": "Rate KF 1 value",
+      "min": -128,
+      "max": 255,
+      "def": 0,
+      "hints": [
+        "integer"
+      ]
+    },
+    {
+      "symbol": "kfr_rate_1_min",
+      "name": "Rate KF 1 min",
+      "min": -128,
+      "max": 255,
+      "def": 0,
+      "hints": [
+        "integer"
+      ]
+    },
+    {
+      "symbol": "kfr_rate_1_max",
+      "name": "Rate KF 1 max",
+      "min": -128,
+      "max": 255,
+      "def": 0,
+      "hints": [
+        "integer"
+      ]
+    },
+    {
+      "symbol": "kfr_key_2_val",
+      "name": "Rate KF key 2 value",
+      "min": -128,
+      "max": 255,
+      "def": 0,
+      "hints": [
+        "integer"
+      ]
+    },
+    {
+      "symbol": "kfr_key_2_min",
+      "name": "Rate KF key 2 min",
+      "min": -128,
+      "max": 255,
+      "def": 0,
+      "hints": [
+        "integer"
+      ]
+    },
+    {
+      "symbol": "kfr_key_2_max",
+      "name": "Rate KF key 2 max",
+      "min": -128,
+      "max": 255,
+      "def": 0,
+      "hints": [
+        "integer"
+      ]
+    },
+    {
+      "symbol": "kfr_rate_2_val",
+      "name": "Rate KF 2 value",
+      "min": -128,
+      "max": 255,
+      "def": 0,
+      "hints": [
+        "integer"
+      ]
+    },
+    {
+      "symbol": "kfr_rate_2_min",
+      "name": "Rate KF 2 min",
+      "min": -128,
+      "max": 255,
+      "def": 0,
+      "hints": [
+        "integer"
+      ]
+    },
+    {
+      "symbol": "kfr_rate_2_max",
+      "name": "Rate KF 2 max",
+      "min": -128,
+      "max": 255,
+      "def": 0,
+      "hints": [
+        "integer"
+      ]
+    },
+    {
+      "symbol": "kfr_key_3_val",
+      "name": "Rate KF key 3 value",
+      "min": -128,
+      "max": 255,
+      "def": 0,
+      "hints": [
+        "integer"
+      ]
+    },
+    {
+      "symbol": "kfr_key_3_min",
+      "name": "Rate KF key 3 min",
+      "min": -128,
+      "max": 255,
+      "def": 0,
+      "hints": [
+        "integer"
+      ]
+    },
+    {
+      "symbol": "kfr_key_3_max",
+      "name": "Rate KF key 3 max",
+      "min": -128,
+      "max": 255,
+      "def": 0,
+      "hints": [
+        "integer"
+      ]
+    },
+    {
+      "symbol": "kfr_rate_3_val",
+      "name": "Rate KF 3 value",
+      "min": -128,
+      "max": 255,
+      "def": 0,
+      "hints": [
+        "integer"
+      ]
+    },
+    {
+      "symbol": "kfr_rate_3_min",
+      "name": "Rate KF 3 min",
+      "min": -128,
+      "max": 255,
+      "def": 0,
+      "hints": [
+        "integer"
+      ]
+    },
+    {
+      "symbol": "kfr_rate_3_max",
+      "name": "Rate KF 3 max",
+      "min": -128,
+      "max": 255,
+      "def": 0,
+      "hints": [
+        "integer"
+      ]
+    },
+    {
+      "symbol": "kfr_key_4_val",
+      "name": "Rate KF key 4 value",
+      "min": -128,
+      "max": 255,
+      "def": 0,
+      "hints": [
+        "integer"
+      ]
+    },
+    {
+      "symbol": "kfr_key_4_min",
+      "name": "Rate KF key 4 min",
+      "min": -128,
+      "max": 255,
+      "def": 0,
+      "hints": [
+        "integer"
+      ]
+    },
+    {
+      "symbol": "kfr_key_4_max",
+      "name": "Rate KF key 4 max",
+      "min": -128,
+      "max": 255,
+      "def": 0,
+      "hints": [
+        "integer"
+      ]
+    },
+    {
+      "symbol": "kfr_rate_4_val",
+      "name": "Rate KF 4 value",
+      "min": -128,
+      "max": 255,
+      "def": 0,
+      "hints": [
+        "integer"
+      ]
+    },
+    {
+      "symbol": "kfr_rate_4_min",
+      "name": "Rate KF 4 min",
+      "min": -128,
+      "max": 255,
+      "def": 0,
+      "hints": [
+        "integer"
+      ]
+    },
+    {
+      "symbol": "kfr_rate_4_max",
+      "name": "Rate KF 4 max",
+      "min": -128,
+      "max": 255,
+      "def": 0,
+      "hints": [
+        "integer"
+      ]
+    },
+    {
+      "symbol": "kfr_key_5_val",
+      "name": "Rate KF key 5 value",
+      "min": -128,
+      "max": 255,
+      "def": 0,
+      "hints": [
+        "integer"
+      ]
+    },
+    {
+      "symbol": "kfr_key_5_min",
+      "name": "Rate KF key 5 min",
+      "min": -128,
+      "max": 255,
+      "def": 0,
+      "hints": [
+        "integer"
+      ]
+    },
+    {
+      "symbol": "kfr_key_5_max",
+      "name": "Rate KF key 5 max",
+      "min": -128,
+      "max": 255,
+      "def": 0,
+      "hints": [
+        "integer"
+      ]
+    },
+    {
+      "symbol": "kfr_rate_5_val",
+      "name": "Rate KF 5 value",
+      "min": -128,
+      "max": 255,
+      "def": 0,
+      "hints": [
+        "integer"
+      ]
+    },
+    {
+      "symbol": "kfr_rate_5_min",
+      "name": "Rate KF 5 min",
+      "min": -128,
+      "max": 255,
+      "def": 0,
+      "hints": [
+        "integer"
+      ]
+    },
+    {
+      "symbol": "kfr_rate_5_max",
+      "name": "Rate KF 5 max",
+      "min": -128,
+      "max": 255,
+      "def": 0,
+      "hints": [
+        "integer"
+      ]
+    },
+    {
+      "symbol": "kfr_key_6_val",
+      "name": "Rate KF key 6 value",
+      "min": -128,
+      "max": 255,
+      "def": 0,
+      "hints": [
+        "integer"
+      ]
+    },
+    {
+      "symbol": "kfr_key_6_min",
+      "name": "Rate KF key 6 min",
+      "min": -128,
+      "max": 255,
+      "def": 0,
+      "hints": [
+        "integer"
+      ]
+    },
+    {
+      "symbol": "kfr_key_6_max",
+      "name": "Rate KF key 6 max",
+      "min": -128,
+      "max": 255,
+      "def": 0,
+      "hints": [
+        "integer"
+      ]
+    },
+    {
+      "symbol": "kfr_rate_6_val",
+      "name": "Rate KF 6 value",
+      "min": -128,
+      "max": 255,
+      "def": 0,
+      "hints": [
+        "integer"
+      ]
+    },
+    {
+      "symbol": "kfr_rate_6_min",
+      "name": "Rate KF 6 min",
+      "min": -128,
+      "max": 255,
+      "def": 0,
+      "hints": [
+        "integer"
+      ]
+    },
+    {
+      "symbol": "kfr_rate_6_max",
+      "name": "Rate KF 6 max",
+      "min": -128,
+      "max": 255,
       "def": 0,
       "hints": [
         "integer"
