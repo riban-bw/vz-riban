@@ -142,7 +142,8 @@ static void fm1core_dg_info(char *buf, uint32_t n)
  * The entries are knob targets only (FM1P_HIDDEN); their ranges and names are rewritten for the screen at each
  * param_epoch(), which moves when what any knob sets has changed. get / set run on the clock's thread, between
  * device milliseconds (outside the firmware's main loop), and do what the knob would. */
-enum { VK_CUR, VK_PRM, VK_PRM1, VK_PRM2, VK_PRM3, VK_MOD, VK_PART, VK_COMBI, VK_CH, VK_POLY, VK_LEVEL, VK_WNUM, VK_CDEST, VK_N };
+enum { VK_CUR, VK_PRM, VK_PRM1, VK_PRM2, VK_PRM3, VK_MOD, VK_PART, VK_COMBI, VK_CH, VK_POLY, VK_LEVEL, VK_WNUM, VK_CDEST,
+       VK_VOICE, VK_N };
 static prm_t vk_p[32];
 static char vk_prm_name[4][24];
 static uint32_t vk_menu(void)                  /* the menu's parameters (as ui_poll's), their count; 0: none */
@@ -222,6 +223,20 @@ static void vk_set_level(int32_t v)
     sys.area[ui.part & 7u].level = (uint8_t)vk_clamp(v, 0, 99);
     dirty_sys = 1; t_dirty = fm1_ms; ui.dirty = 1;
 }
+/* MULTI CHANNEL play, KNOB 1: the area's voice, 0..63 INTERNAL, 64..127 CARD (as the area keeps it: bit 6 the card),
+ * set as play_select sets it */
+static int32_t vk_get_voice(void) { return sys.area[ui.part & 7u].voice & 0x7Fu; }
+static void vk_set_voice(int32_t v)
+{
+    const uint32_t k = ui.part & 7u, vb = (uint32_t)vk_clamp(v, 0, 127);
+    if (sys.mode != MODE_MULTI || vb == (sys.area[k].voice & 0x7Fu)) return;
+    sys.area[k].voice = (uint8_t)vb;
+    all_sound_off();
+    work_take(k, vb & 0x40u ? BANK_CARD : BANK_INT, vb & 63u);
+    compare = 0;
+    patch_decode(k);
+    dirty_sys = 1; t_dirty = fm1_ms; ui.dirty = 1;
+}
 static int32_t vk_get_wnum(void) { return ui.w_num; }
 static void vk_set_wnum(int32_t v) { ui.w_num = (uint8_t)vk_clamp(v, 0, 63); ui.dirty = 1; }
 static int32_t vk_get_cdest(void) { return ui.c_dest; }
@@ -266,6 +281,17 @@ static void vk_t_combi(int32_t v, char *b, uint32_t n) { vk_out(KA[v >= 0 && v <
 static void vk_t_num1(int32_t v, char *b, uint32_t n) { char s[8]; put_u(s, (uint32_t)(v + 1), 2); vk_out(s, b, n); }
 static void vk_t_num(int32_t v, char *b, uint32_t n) { char s[8]; put_u(s, (uint32_t)(v < 0 ? 0 : v), 2); vk_out(s, b, n); }
 static void vk_t_wnum(int32_t v, char *b, uint32_t n) { char s[16]; put_voice(s, ui.w_bank, (uint32_t)v & 63u); vk_out(s, b, n); }
+static void vk_t_voice(int32_t v, char *b, uint32_t n)        /* "INT A-1 IPD GRAND" */
+{
+    char s[40], *q;
+    const uint32_t bank = v & 0x40 ? BANK_CARD : BANK_INT;
+    q = put_voice(s, bank, (uint32_t)v & 63u);
+    *q++ = ' ';
+    name12(q, bank_voice(bank, (uint32_t)v & 63u) + 322);
+    for (q += 12; q > s && q[-1] == ' '; q--) *q = 0;
+    *q = 0;
+    vk_out(s, b, n);
+}
 static void vk_t_cdest(int32_t v, char *b, uint32_t n)
 {
     char s[12] = {'M', (char)('1' + (v & 7)), 0};
@@ -283,6 +309,7 @@ fm1param_t fm1core_vz_params[VK_N] = {
     VK("MIDI Ch", 0, 15, vk_get_ch, vk_set_ch, vk_t_num1),
     VK("Poly", 0, 8, vk_get_poly, vk_set_poly, vk_t_num), VK("Level", 0, 99, vk_get_level, vk_set_level, vk_t_num),
     VK("Write To", 0, 63, vk_get_wnum, vk_set_wnum, vk_t_wnum), VK("Copy To", 0, 8, vk_get_cdest, vk_set_cdest, vk_t_cdest),
+    VK("Voice", 0, 127, vk_get_voice, vk_set_voice, vk_t_voice),
 };
 const uint32_t fm1core_vz_nparams = VK_N;
 
@@ -322,8 +349,8 @@ int32_t fm1core_vz_knob_target(int role)
     switch (ui.page) {
     case PG_PLAY:
         if (m == MODE_COMBI) return role == FM1P_E_ALGO ? VK_COMBI : role == FM1P_E_SELECT ? VK_PART : -1;
-        if (m == MODE_MULTI) return role == FM1P_E_SELECT ? VK_PART : role == FM1P_E_K2 ? VK_CH : role == FM1P_E_K3 ? VK_POLY
-                                    : role == FM1P_E_K4 ? VK_LEVEL : -1;
+        if (m == MODE_MULTI) return role == FM1P_E_SELECT ? VK_PART : role == FM1P_E_K1 ? VK_VOICE : role == FM1P_E_K2 ? VK_CH
+                                    : role == FM1P_E_K3 ? VK_POLY : role == FM1P_E_K4 ? VK_LEVEL : -1;
         return -1;
     case PG_WRITE:
         return role == FM1P_E_PRESETS || role == FM1P_E_K1 ? VK_WNUM : -1;

@@ -170,6 +170,24 @@ int main(int argc, char **argv)
     tap(3); tap(3);                             /* -> MULTI CHANNEL */
     info(b);
     CHECK(strstr(b, "MULTI") != NULL, "MODE: %s", b);
+    if (core->knob_target && core->params) {    /* MULTI play: KNOB 1 is the area's voice, named, with its value text */
+        const int32_t t = core->knob_target(FM1P_E_K1);
+        char v[64] = "";
+        CHECK(t >= 0 && (uint32_t)t < core->nparams && !strcmp(core->params[t].name, "Voice"),
+              "MULTI play: KNOB 1 targets \"%s\"", t >= 0 ? core->params[t].name : "(none)");
+        if (t >= 0) {
+            const fm1param_t *p = &core->params[t];
+            p->text(p->get(), v, sizeof v);
+            CHECK(p->min == 0 && p->max == 127 && p->get() == 0 && !strcmp(v, "INT A-1 FINGER BASS"),
+                  "  its range %d..%d, area 1's voice %d: \"%s\"", p->min, p->max, p->get(), v);
+            p->set(65);
+            run(50);
+            p->text(p->get(), v, sizeof v);
+            CHECK(p->get() == 65 && !strncmp(v, "CRD A-2", 7), "  set to 65: \"%s\"", v);
+            p->set(0);
+            run(50);
+        }
+    }
     run(2500);                                  /* (the save 2 s after the change) */
     core->flash_sync();
     memcpy(img, core->flash(), sizeof img);
