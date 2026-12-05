@@ -153,6 +153,9 @@ static inline bool set(uint8_t* v, const uint32_t id, const float value)
 
 static constexpr uint32_t kNumInputs = kParamNotes;   // the controls; the outputs follow
 
+// A control that is a field of the voice (the others are the player's settings: bend range, after touch)
+static inline bool inVoice(const uint32_t id) { return id <= kParamTremDelay && id != kParamBend; }
+
 // The `layout` output: line modes (2 bits each), EXT PHASE (3 bits), modules on (8 bits) — SPEC.md
 static inline uint32_t layout(const uint8_t* v)
 {

@@ -125,6 +125,8 @@ protected:
         fValues[index] = value;
         if (index == kParamBend)
             applyBend();
+        else if (index >= kParamAtSens && index <= kParamAtBias)
+            applyMod();
         else if (vzv::set(fVoice, index, value))
             fVoiceChanged = true;
     }
@@ -207,6 +209,8 @@ protected:
         fMeterCount = fMeterPeriod;   // the first run publishes the outputs
         if (fEngine != nullptr)
             fEngine->allOff();
+        fAt = 0;
+        applyMod();
         fActive = true;
     }
 
@@ -321,8 +325,15 @@ private:
             {
             case 64: fEngine->sustain(d[2] >= 64); break;
             case 120: case 123: fEngine->allOff(); break;
-            case 121: fBendNorm = 0.0f; applyBend(); fEngine->sustain(0); break;
+            case 121: fBendNorm = 0.0f; applyBend(); fAt = 0; applyMod(); fEngine->sustain(0); break;
             default: break;
+            }
+            break;
+        case 0xD0:   // channel after touch (pressure)
+            if (e.size >= 2)
+            {
+                fAt = d[1] & 0x7F;
+                applyMod();
             }
             break;
         case 0xE0:
@@ -344,6 +355,25 @@ private:
             fEngine->bend(static_cast<int32_t>(fBendNorm * fValues[kParamBend] * 4096.0f));
     }
 
+    // After touch -> the engine's modulation, as the firmware's part_update (MENU 2-03 AFTER TOUCH): the pressure
+    // times the sensitivity (-99..99) acts on the destinations switched on
+    void applyMod()
+    {
+        if (fEngine == nullptr)
+            return;
+        const int32_t sens = static_cast<int32_t>(fValues[kParamAtSens]);
+        int32_t amt = fAt * (sens < 0 ? -sens : sens);   // 0..12573
+        if (sens < 0)
+            amt = -amt;
+        const int32_t mag = amt < 0 ? -amt : amt;
+        const int pitch = static_cast<int>(fValues[kParamAtPitch]);
+        auto on = [this](const uint32_t p) { return fValues[p] >= 0.5f; };
+        fEngine->mod(pitch == 1 ? -mag * 4 : pitch == 2 ? mag * 4 : 0,   // PITCH- / PITCH+: up to ~12 semitones
+                     on(kParamAtVibDepth) ? amt / 99 : 0, on(kParamAtVibRate) ? amt / 99 : 0,
+                     on(kParamAtTremDepth) ? amt / 99 : 0, on(kParamAtTremRate) ? amt / 99 : 0,
+                     on(kParamAtBias) ? amt : 0);
+    }
+
     void takePending()
     {
         int expected = 2;
@@ -359,7 +389,7 @@ private:
     void syncParams()
     {
         for (uint32_t i = 0; i < vzv::kNumInputs; ++i)
-            if (i != kParamBend)
+            if (vzv::inVoice(i))
                 fValues[i] = vzv::get(fVoice, i);
     }
 
@@ -392,6 +422,7 @@ private:
     uint32_t fBlockPos = VZ_BLOCK;
     Resampler fResampler;
     float fBendNorm = 0.0f;
+    int32_t fAt = 0;                      // channel after touch, 0..127
     uint32_t fZeroRun = 0;                // engine samples in a row that were 0
     uint32_t fMeterPeriod = 3200, fMeterCount = 0;
     float fMeterLevel[kMeterSteps + 1];

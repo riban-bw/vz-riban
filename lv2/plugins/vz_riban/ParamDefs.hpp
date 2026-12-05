@@ -62,20 +62,27 @@ enum ParamId : uint32_t {
     kParamTremDepth = 48,
     kParamTremRate = 49,
     kParamTremDelay = 50,
-    kParamNotes = 51,  // output
-    kParamM1Env = 52,  // output
-    kParamM2Env = 53,  // output
-    kParamM3Env = 54,  // output
-    kParamM4Env = 55,  // output
-    kParamM5Env = 56,  // output
-    kParamM6Env = 57,  // output
-    kParamM7Env = 58,  // output
-    kParamM8Env = 59,  // output
-    kParamLayout = 60,  // output
-    kParamName1 = 61,  // output
-    kParamName2 = 62,  // output
-    kParamName3 = 63,  // output
-    kParamName4 = 64,  // output
+    kParamAtSens = 51,
+    kParamAtPitch = 52,
+    kParamAtVibDepth = 53,
+    kParamAtVibRate = 54,
+    kParamAtTremDepth = 55,
+    kParamAtTremRate = 56,
+    kParamAtBias = 57,
+    kParamNotes = 58,  // output
+    kParamM1Env = 59,  // output
+    kParamM2Env = 60,  // output
+    kParamM3Env = 61,  // output
+    kParamM4Env = 62,  // output
+    kParamM5Env = 63,  // output
+    kParamM6Env = 64,  // output
+    kParamM7Env = 65,  // output
+    kParamM8Env = 66,  // output
+    kParamLayout = 67,  // output
+    kParamName1 = 68,  // output
+    kParamName2 = 69,  // output
+    kParamName3 = 70,  // output
+    kParamName4 = 71,  // output
     kParamCount
 };
 
@@ -93,6 +100,8 @@ enum GroupId : uint32_t {
     kGroupM8 = 10,
     kGroupVib = 11,
     kGroupTrem = 12,
+    kGroupAt = 13,
+    kGroupAt2 = 14,
     kGroupCount
 };
 
@@ -127,6 +136,7 @@ static const char* const kEnumM7Wave[] = { "SINE", "SAW1", "SAW2", "SAW3", "SAW4
 static const char* const kEnumM8Wave[] = { "SINE", "SAW1", "SAW2", "SAW3", "SAW4", "SAW5", "NOISE1", "NOISE2" };
 static const char* const kEnumVibWave[] = { "TRI", "SAW UP", "SAW DOWN", "SQUARE" };
 static const char* const kEnumTremWave[] = { "TRI", "SAW UP", "SAW DOWN", "SQUARE" };
+static const char* const kEnumAtPitch[] = { "OFF", "DOWN", "UP" };
 
 static const GroupDef kGroups[kGroupCount > 0 ? static_cast<uint32_t>(kGroupCount) : 1u] = {
     { "voice", "Voice" },
@@ -142,6 +152,8 @@ static const GroupDef kGroups[kGroupCount > 0 ? static_cast<uint32_t>(kGroupCoun
     { "m8", "Module 8" },
     { "vib", "Vibrato" },
     { "trem", "Tremolo" },
+    { "at", "After touch" },
+    { "at2", "After touch 2" },
 };
 
 static const ParamDef kParams[kParamCount] = {
@@ -196,6 +208,13 @@ static const ParamDef kParams[kParamCount] = {
     { "trem_depth", "Trem depth", "", 0.0f, 99.0f, 0.0f, kParameterIsAutomatable | kParameterIsInteger, 12, nullptr, 0, kParameterDesignationNull },
     { "trem_rate", "Trem rate", "", 0.0f, 99.0f, 0.0f, kParameterIsAutomatable | kParameterIsInteger, 12, nullptr, 0, kParameterDesignationNull },
     { "trem_delay", "Trem delay", "", 0.0f, 99.0f, 0.0f, kParameterIsAutomatable | kParameterIsInteger, 12, nullptr, 0, kParameterDesignationNull },
+    { "at_sens", "AT sens", "", -99.0f, 99.0f, 0.0f, kParameterIsAutomatable | kParameterIsInteger, 13, nullptr, 0, kParameterDesignationNull },
+    { "at_pitch", "AT pitch", "", 0.0f, 2.0f, 0.0f, kParameterIsAutomatable | kParameterIsInteger, 13, kEnumAtPitch, 3, kParameterDesignationNull },
+    { "at_vib_depth", "AT vib depth", "", 0.0f, 1.0f, 0.0f, kParameterIsAutomatable | kParameterIsBoolean, 13, nullptr, 0, kParameterDesignationNull },
+    { "at_vib_rate", "AT vib rate", "", 0.0f, 1.0f, 0.0f, kParameterIsAutomatable | kParameterIsBoolean, 13, nullptr, 0, kParameterDesignationNull },
+    { "at_trem_depth", "AT trem depth", "", 0.0f, 1.0f, 0.0f, kParameterIsAutomatable | kParameterIsBoolean, 14, nullptr, 0, kParameterDesignationNull },
+    { "at_trem_rate", "AT trem rate", "", 0.0f, 1.0f, 0.0f, kParameterIsAutomatable | kParameterIsBoolean, 14, nullptr, 0, kParameterDesignationNull },
+    { "at_bias", "AT env bias", "", 0.0f, 1.0f, 0.0f, kParameterIsAutomatable | kParameterIsBoolean, 14, nullptr, 0, kParameterDesignationNull },
     { "notes", "Notes", "", 0.0f, 16.0f, 0.0f, kParameterIsAutomatable | kParameterIsInteger | kParameterIsOutput, -1, nullptr, 0, kParameterDesignationNull },
     { "m1_env", "M1 envelope", "", 0.0f, 1.0f, 0.0f, kParameterIsAutomatable | kParameterIsOutput, -1, nullptr, 0, kParameterDesignationNull },
     { "m2_env", "M2 envelope", "", 0.0f, 1.0f, 0.0f, kParameterIsAutomatable | kParameterIsOutput, -1, nullptr, 0, kParameterDesignationNull },

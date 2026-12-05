@@ -9,7 +9,7 @@ int main(int argc, char** argv)
 {
     using namespace DISTRHO_NAMESPACE;
     if (argc < 2) { std::fprintf(stderr, "usage: gui_shot OUT.png [WIDTH HEIGHT]\n"); return 2; }
-    const int w = argc > 3 ? std::atoi(argv[2]) : 960, h = argc > 3 ? std::atoi(argv[3]) : 560;
+    const int w = argc > 3 ? std::atoi(argv[2]) : 960, h = argc > 3 ? std::atoi(argv[3]) : static_cast<int>(kH);
     VZView v;
     const char* name = "CELLO SOLO  ";
     for (uint32_t k = 0; k < 4; ++k)
