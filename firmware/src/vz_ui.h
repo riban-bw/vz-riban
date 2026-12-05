@@ -819,11 +819,13 @@ static void draw_play(void)
         }
     } else if (sys.mode == MODE_COMBI || sys.mode == MODE_OPMEM) {
         const uint8_t *o = cur_op();
+        char nn[12];                            /* the notes it plays at once: a layered KEY ASSIGN shares the 16 */
+        put(put_u(nn, mode_notes(), 1), " NOTES");
         q = put(s, "KEY ASSIGN ");
         put(q, KA[o[0] <= 8u ? o[0] : 0].name);
         if (sys.mode == MODE_OPMEM) { q = put_voice(s, sys.sel_op_bank, sys.sel_op); *q++ = ' '; name12(q, o + 1); }
-        lcd_row(6, s, "", 0);
-        if (sys.mode == MODE_OPMEM) { q = put(s, "KEY ASSIGN "); put(q, KA[o[0] <= 8u ? o[0] : 0].name); lcd_row(28, s, "", 0); }
+        lcd_row(6, s, sys.mode == MODE_OPMEM ? "" : nn, 0);
+        if (sys.mode == MODE_OPMEM) { q = put(s, "KEY ASSIGN "); put(q, KA[o[0] <= 8u ? o[0] : 0].name); lcd_row(28, s, nn, 0); }
         for (k = 0; k < 4u; k++) {
             char tag[4] = {(char)('1' + k), ':', ' ', 0};
             if (!pc[k].on) { tag[2] = 0; lcd_row(56 + (int32_t)k * 24, tag, "--", 0); continue; }

@@ -129,9 +129,11 @@ static int fm1core_dg_sync(void)
 }
 static void fm1core_dg_info(char *buf, uint32_t n)
 {
-    char v[16] = "";
+    char v[40] = "";
     if (sys.mode == MODE_NORMAL)
         put_voice(v, work_bank[0], work_num[0]);
+    else if (sys.mode == MODE_COMBI || sys.mode == MODE_OPMEM)   /* a layered KEY ASSIGN shares the 16 voices */
+        snprintf(v, sizeof v, "KEY ASSIGN %s, %u notes", KA[cur_op()[0] <= 8u ? cur_op()[0] : 0].name, (unsigned)mode_notes());
     snprintf(buf, n, "%s, %s%s%s", MODE_NAME[sys.mode], ui.page == PG_MENU ? "menu" : "play", v[0] ? ", " : "", v);
 }
 

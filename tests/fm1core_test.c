@@ -151,6 +151,8 @@ int main(int argc, char **argv)
     tap(3);                                     /* SEL: MODE -> COMBINATION */
     info(b);
     CHECK(strstr(b, "COMBINATION") != NULL, "MODE: %s", b);
+    CHECK(strstr(b, "1+2, 8 notes") != NULL, "KEY ASSIGN 1+2 (layered): 8 notes of the 16 voices");
+    ppm("combination");
 
     sysex_file(syx);                            /* a whole VZ memory into INTERNAL           */
     run(3000);
