@@ -19,6 +19,13 @@
 # The module editor: the module the Module control selects has a highlighted box (PITCH: none). Its knobs keep
 # their names; their ranges and values are the plugin's (zynthian_engine_jalv: dynamic range).
 #
+# Graphs: on a page of the module editor that edits a curve, the widget draws that curve for the module selected
+# instead of the diagram, as the VZ-1's DISPLAY (firmware/src/vz_ui.h draw_env_graph, draw_kf_graph,
+# draw_vel_graph): the envelope (Envelope, Env 1-2 .. 7-8), the key follow (Key follow 1-2 .. 5-6), the velocity
+# curves (Velocity) and the rate key follow (Rate key follow 1-2 .. 5-6). The steps or points the page's knobs edit
+# are highlighted. The values are the knobs' outputs (<sym>_val), so the graph follows the knobs, presets and
+# SysEx dumps alike; it is drawn again only when one changes.
+#
 # Light on the UI: the canvas items are made once; a bar's rectangle moves only when its height in pixels changes
 # (the plugin updates its levels ~15 times a second, in 3 dB steps), and nothing is touched while no note sounds
 # and every bar is already empty.
@@ -38,6 +45,40 @@ PLAY_MODES = ("", "COMBI", "OP MEM", "MULTI")   # the Mode control, short (NORMA
 FLOOR_DB = -48.0    # an envelope this low (or lower) draws as an empty bar
 HEARD = "#f99e33"   # a heard module's bar (as the native GUI)
 MODULATING = "#40adf2"  # a modulator's bar
+
+TARGETS = ("M1", "M2", "M3", "M4", "M5", "M6", "M7", "M8", "PITCH")
+GRAPH_TITLES = {"env": "ENVELOPE", "kf": "KEY FOLLOW", "vel": "VELOCITY", "kfr": "RATE KEY FOLLOW (all envelopes)"}
+NOTE_NAMES = ("C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B")
+
+
+def vel_curve(c, v):
+    """Velocity curve c (1..8) at velocity v (0..127) -> 0..1, as the firmware's VZ_VELCURVE (tools/gen_vz_tables.py)"""
+    x = v / 127
+    c -= 1
+    if c == 0:
+        return x
+    if c in (1, 2, 3):
+        return 1 - (1 - x) ** (1 + c)
+    if c in (4, 5, 6):
+        return x ** (c - 2)
+    return 0.5 - 0.5 * math.cos(math.pi * x)
+
+
+def graph_page(zctrls):
+    """The graph a page of controllers edits ("env", "kf", "vel", "kfr" or None), and the steps / points (1-based)
+    its knobs edit"""
+    kind, marks = None, set()
+    for z in zctrls or ():
+        sym = getattr(z, "symbol", "") or ""
+        for prefix, k in (("kfr_", "kfr"), ("kf_", "kf"), ("vel_", "vel"), ("env_", "env")):
+            if sym.startswith(prefix):
+                kind = kind or k
+                tail = sym.rsplit("_", 1)[-1]
+                if k == kind and tail.isdigit():
+                    marks.add(int(tail))
+                break
+    return kind, frozenset(marks)
+
 
 def name_from(monitors):
     """The voice name from name_1 .. name_4: 3 characters each, 7 bits a character, the first in the top bits."""
@@ -118,6 +159,12 @@ class zynthian_widget_vz_riban(zynthian_widget_base.zynthian_widget_base):
         self.box_rect = [(0, 0, 0, 0)] * 8      # each module's box: x0, y0, x1, y1
         self.edit_box = cv.create_rectangle(0, 0, 0, 0, outline=zynthian_gui_config.color_hl, width=3,
                                             state=tkinter.HIDDEN)
+        # the diagram's items (hidden while a graph shows), and the graph's title (in the top row)
+        self.diagram_items = self.legend + self.line_label + self.mode_sym + self.box + self.box_tx + self.track + \
+            self.bar + self.ext + [self.edit_box]
+        self.graph_title = cv.create_text(0, 0, anchor=tkinter.CENTER, text="", fill=zynthian_gui_config.color_hl,
+                                          state=tkinter.HIDDEN)
+        self.graph = None                       # the graph showing ("env", "kf", "vel", "kfr"), or None: the diagram
         self.last = {}
 
     def on_size(self, event):
@@ -154,6 +201,10 @@ class zynthian_widget_vz_riban(zynthian_widget_base.zynthian_widget_base):
         cv.coords(self.legend[4], lx + w * 0.1 + sq + pad / 2, ly)
         for i in (0, 2, 4):
             cv.itemconfigure(self.legend[i], font=font_legend)
+        cv.coords(self.graph_title, w * 0.55, top_h / 2)
+        cv.itemconfigure(self.graph_title, font=font_label)
+        self.font_small = font_legend
+        self.top_h, self.pad = top_h, pad
         for l in range(4):
             x = pad + l * col_w
             cv.coords(self.line_label[l], x, y_label)
@@ -176,11 +227,13 @@ class zynthian_widget_vz_riban(zynthian_widget_base.zynthian_widget_base):
                 cv.coords(self.ext[l], ax + gap * 0.12, (y0 + y1) / 2, ax + gap + pad * 0.6, (y0 + y1) / 2)
                 cv.itemconfigure(self.ext[l], width=max(2, int(h * 0.02)))
         self.last = {}                          # redraw everything with the new geometry
+        self.last_graph = None
 
     def refresh_gui(self):
         mon = self.monitors or {}
         cv = self.widget_canvas
         self.update_edit(mon)
+        self.update_graph(mon)
 
         name = name_from(mon)
         if self.last.get("name") != name:
@@ -222,7 +275,7 @@ class zynthian_widget_vz_riban(zynthian_widget_base.zynthian_widget_base):
                 self.last.pop(f"bar{m}", None)  # redraw the bar
 
         # the level bars: a rectangle moves only when its height in pixels changes
-        if not notes and self.last.get("bars_empty"):
+        if self.graph or (not notes and self.last.get("bars_empty")):
             return
         empty = True
         for m in range(8):
@@ -253,8 +306,159 @@ class zynthian_widget_vz_riban(zynthian_widget_base.zynthian_widget_base):
         if self.last.get("module") == target:
             return
         self.last["module"] = target
-        if 0 <= target < 8:
+        if 0 <= target < 8 and not self.graph:
             self.widget_canvas.coords(self.edit_box, *self.box_rect[target])
             self.widget_canvas.itemconfigure(self.edit_box, state=tkinter.NORMAL)
         else:
             self.widget_canvas.itemconfigure(self.edit_box, state=tkinter.HIDDEN)
+
+    # ---- the graphs
+    def update_graph(self, mon):
+        """Show the graph of the page showing (or the diagram), drawn again when what it shows changes"""
+        try:
+            kind, marks = graph_page(self.zyngui_control.zcontrollers)
+            target = int(self.processor.controllers_dict["module"].value)
+        except Exception:
+            kind, marks, target = None, frozenset(), 0
+        cv = self.widget_canvas
+        if kind != self.graph:
+            self.graph = kind
+            state = tkinter.HIDDEN if kind else tkinter.NORMAL
+            for item in self.diagram_items:
+                cv.itemconfigure(item, state=state)
+            cv.itemconfigure(self.graph_title, state=tkinter.NORMAL if kind else tkinter.HIDDEN)
+            if not kind:
+                cv.delete("graph")
+                self.last = {"name": self.last.get("name"), "notes": self.last.get("notes")}   # the diagram again
+                self.last_graph = None
+                return
+        if not kind:
+            return
+        keys = [k for k in mon if k.endswith("_val") and (k.startswith(kind + "_") or (kind == "vel" and k.startswith("vel_")))]
+        if kind == "env":
+            keys = [k for k in mon if k.startswith("env_") and k.endswith(("_val", "_min"))]
+        data = tuple(sorted((k, mon.get(k)) for k in keys))
+        key = (kind, marks, target, data, self.width, self.height)
+        if key == self.last_graph:
+            return
+        self.last_graph = key
+        title = f"{TARGETS[target] if kind != 'kfr' else ''}  {GRAPH_TITLES[kind]}".strip()
+        cv.itemconfigure(self.graph_title, text=title)
+        cv.delete("graph")
+        if kind == "env":
+            self.draw_env(mon, marks)
+        elif kind == "vel":
+            self.draw_vel(mon, target == 8)
+        else:
+            self.draw_kf(mon, kind, marks)
+
+    def graph_box(self):
+        """The plot area: x0, y0, x1, y1 (room below for the axis labels)"""
+        pad = self.pad
+        return pad * 2, self.top_h + pad, self.width - pad * 2, self.height - pad - self.font_small[1] * 1.6
+
+    def axis(self, x0, y, x1):
+        self.widget_canvas.create_line(x0, y, x1, y, fill=zynthian_gui_config.color_off, tags="graph")
+
+    def text(self, x, y, s, fill=None, anchor=tkinter.N):
+        self.widget_canvas.create_text(x, y, text=s, anchor=anchor, font=self.font_small, tags="graph",
+                                       fill=fill or zynthian_gui_config.color_panel_tx)
+
+    def draw_env(self, mon, marks):
+        """The 8-step envelope as the VZ-1 draws it: a step's width by its rate (slower: wider), its level up; the
+        sustain step held (a bar, then a flat line), up to the end step"""
+        def val(sym, default=0):
+            x = mon.get(sym)
+            return default if x is None else int(x)
+        cv = self.widget_canvas
+        x0, y0, x1, y1 = self.graph_box()
+        pitch = val("env_level_1_min") < 0
+        end = max(1, min(8, val("env_end_val", 8)))
+        sus = val("env_sustain_val")
+        vrate = val("env_vel_rate_val")
+        rates = [val(f"env_rate_{s}_val") for s in range(1, 9)]
+        levels = [val(f"env_level_{s}_val") for s in range(1, 9)]
+        hold = 24
+        units = sum(4 + (99 - rates[s]) * 22 / 99 for s in range(end)) + (hold if 1 <= sus <= end else 0)
+        sx = (x1 - x0) / max(units, 1)
+        mid = (y0 + y1) / 2
+        def ly(l):
+            return mid - l * (y1 - y0) / 128 if pitch else y1 - l * (y1 - y0) / 99
+        self.axis(x0, y1, x1)
+        if pitch:
+            self.axis(x0, mid, x1)
+        hl, tx, dim = zynthian_gui_config.color_hl, zynthian_gui_config.color_panel_tx, zynthian_gui_config.color_off
+        lw = max(2, int(self.height * 0.012))
+        px, py = x0, ly(0)
+        for s in range(end):
+            nx, ny = px + (4 + (99 - rates[s]) * 22 / 99) * sx, ly(levels[s])
+            on = (s + 1) in marks
+            cv.create_line(px, py, nx, ny, fill=hl if on else tx, width=lw * (2 if on else 1), tags="graph")
+            r = lw + 1
+            cv.create_oval(nx - r, ny - r, nx + r, ny + r, fill=hl if on else tx, width=0, tags="graph")
+            label = str(s + 1) + ("v" if vrate >> s & 1 else "")
+            self.text((px + nx) / 2, y1 + 1, label, fill=hl if on else (MODULATING if vrate >> s & 1 else dim))
+            px, py = nx, ny
+            if s + 1 == sus:   # the sustain: held while the key is down
+                cv.create_line(px, py, px + hold * sx, py, fill=tx, width=lw, dash=(4, 3), tags="graph")
+                cv.create_line(px, y0, px, y1, fill=HEARD, width=1, tags="graph")
+                self.text(px + hold * sx / 2, py - lw - 2, "SUS", fill=HEARD, anchor=tkinter.S)
+                px += hold * sx
+        self.text(x1, y0, f"END {end}" + ("   v: VEL RATE" if vrate else ""), fill=dim, anchor=tkinter.NE)
+
+    def draw_kf(self, mon, kind, marks):
+        """A key follow curve: 6 points (key, level or rate) across the keyboard, flat outside them"""
+        cv = self.widget_canvas
+        x0, y0, x1, y1 = self.graph_box()
+        hl, tx, dim = zynthian_gui_config.color_hl, zynthian_gui_config.color_panel_tx, zynthian_gui_config.color_off
+        name = "rate" if kind == "kfr" else "level"
+        top = mon.get(f"{kind}_{name}_1_max") or 99
+        pts = []
+        for i in range(1, 7):
+            k, l = mon.get(f"{kind}_key_{i}_val"), mon.get(f"{kind}_{name}_{i}_val")
+            if k is None or l is None:
+                return
+            pts.append((x0 + k * (x1 - x0) / 127, y1 - l * (y1 - y0) / max(1, top)))
+        self.axis(x0, y1, x1)
+        for o in range(0, 11):   # the Cs, C-1 .. C9
+            x = x0 + 12 * o * (x1 - x0) / 127
+            cv.create_line(x, y1, x, y1 + 3, fill=dim, tags="graph")
+            if o % 2 == 1 or self.width > 600:
+                self.text(x, y1 + 3, f"C{o - 1}", fill=dim)
+        lw = max(2, int(self.height * 0.012))
+        line = [(x0, pts[0][1])] + pts + [(x1, pts[-1][1])]
+        cv.create_line(*[c for p in line for c in p], fill=tx, width=lw, tags="graph")
+        for i, (x, y) in enumerate(pts):
+            on = (i + 1) in marks
+            r = lw + (3 if on else 1)
+            cv.create_oval(x - r, y - r, x + r, y + r, fill=hl if on else tx, width=0, tags="graph")
+            if on:
+                self.text(x, y - r - 1, str(i + 1), fill=hl, anchor=tkinter.S)
+
+    def draw_vel(self, mon, pitch):
+        """The velocity curves, as they act: the level (or the pitch envelope) by velocity (curve and sens: sens 0 is
+        flat), and how much velocity speeds up the envelopes (VEL RATE)"""
+        x0, y0, x1, y1 = self.graph_box()
+        self.axis(x0, y1, x1)
+        self.axis(x0, y0, x0 + 1)
+        dim = zynthian_gui_config.color_off
+        lw = max(2, int(self.height * 0.012))
+        def curve(c_sym, s_sym, color, label, effect, ly):
+            c, sens = mon.get(c_sym), mon.get(s_sym)
+            if c is None or sens is None or not 1 <= c <= 8:
+                return
+            pts = []
+            for v in range(0, 128, 4):
+                f = vel_curve(int(c), v)
+                y = effect(f, sens / 31)
+                pts += [x0 + v * (x1 - x0) / 127, y1 - y * (y1 - y0)]
+            self.widget_canvas.create_line(*pts, fill=color, width=lw, tags="graph")
+            self.text(x0 + 4, ly, f"{label}: curve {int(c)}, sens {int(sens)}", fill=color, anchor=tkinter.NW)
+        # level: full at the loudest, down by (1 - curve) x sens; rate: faster by curve x sens
+        curve("vel_curve_val", "vel_sens_val", HEARD, "Pitch" if pitch else "Level",
+              lambda f, k: 1 - (1 - f) * k, y0)
+        curve("vel_rate_curve_val", "vel_rate_sens_val", MODULATING, "Rate (all)",
+              lambda f, k: f * k, y0 + self.font_small[1] * 1.8)
+        for v in (0, 64, 127):
+            self.text(x0 + v * (x1 - x0) / 127, y1 + 1, str(v), fill=dim)
+

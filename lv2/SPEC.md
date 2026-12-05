@@ -155,6 +155,19 @@ heard, blue when it only modulates (the first of a PHASE or RING line, or both o
 a dashed box when the module is off. Everything from the outputs. A bar's rectangle moves only when its height
 in pixels changes; nothing is touched while no note sounds and the bars are empty.
 
+Graphs (as the VZ-1's DISPLAY, firmware/src/vz_ui.h `draw_env_graph`, `draw_kf_graph`, `draw_vel_graph`): while the
+page showing is one of the module editor's curves, the widget draws that curve for the module selected in place of
+the diagram, from the knobs' outputs (`<sym>_val`):
+- Envelope, Env 1-2 .. 7-8: the 8 steps up to the end step, a step as wide as it is slow (its rate), its level up
+  (PITCH: about a centre line); the sustain step held (a marker, then a dashed line); `v` under a step VEL RATE
+  speeds up; the page's steps highlighted.
+- Key follow 1-2 .. 5-6, Rate key follow 1-2 .. 5-6: the 6 points across the keyboard (C-1 .. C9), flat outside
+  them; the page's points highlighted.
+- Velocity: the level (PITCH: the pitch envelope) by velocity, `1 - (1 - curve) × sens/31`, and how much velocity
+  speeds up the envelopes, `curve × sens/31` (the curves as tools/gen_vz_tables.py makes VZ_VELCURVE).
+The page is the controller screen's (its controllers' symbols); the graph is drawn again only when what it shows
+changes.
+
 ## Native GUI (X11, Cairo) — AGREED (built; drawn offline by tests/gui_shot.cpp, not yet in a host)
 The same diagram as the widget, with all 119 controls below it as knobs and selectors, by page (Voice, Lines, Ext
 phase, Vibrato, Tremolo, then the other pages, as many a row as fit; the module editor's knobs show their value
