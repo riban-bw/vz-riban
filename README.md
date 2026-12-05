@@ -59,5 +59,8 @@ The device build needs the JieLi toolchain and the AC79 SDK (tag `AC79NN_SDK_V1.
 rescue, from which any firmware can be installed again. Installing firmware is at your own risk.
 
 Built on [Dinghy](docs/DINGHY.md) (zvenson), Felucca (Leo Kuroshita, Hügelton Instruments) and their platform;
-GPL-3.0-only. See [LICENSING.md](LICENSING.md). Casio, VZ-1 and VZ-10M are Casio's trademarks; VZ-riban is an
-independent synthesizer compatible with them, not a Casio product and not made or endorsed by Casio.
+GPL-3.0-only. See [LICENSING.md](LICENSING.md).
+
+Casio, VZ-1, VZ-8 and VZ-10 are registered trademarks of Casio Electronics Co Ltd.
+VZ-riban is an independent synthesizer compatible with them, not a Casio product and not made or endorsed by Casio.
+
