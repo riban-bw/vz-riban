@@ -1,32 +1,103 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 /* One engine slot: included by vz_slots.hpp inside a namespace, right after firmware/src/vz_engine.h, so each slot
- * has its own copy of the engine's state (vz_voice, vz_part, ...). It plays one part as NORMAL mode does on the
- * FM-1: 16 notes, the firmware's voice stealing and soft knee (as vz-editor's engine/vz_wasm.c). Audio thread only. */
+ * has its own copy of the engine's state (vz_voice, vz_part, ...). It plays the parts of the mode, as the firmware's
+ * vz1.c does (note_on, in_zone, voice_alloc): NORMAL one part, 16 notes (the firmware's voice stealing and soft
+ * knee, as vz-editor's engine/vz_wasm.c); COMBINATION / OPERATION MEMORY 4 patches placed by the key assign's zones
+ * and velocity split; MULTI CHANNEL 8 areas, each on its MIDI channel with its own polyphony. The 16 voices are
+ * shared. Audio thread only. */
 
-static vz_patch_t slot_patch;
-static uint8_t slot_sustain, slot_loaded;
+#define SLOT_ANY_CH 16u                         /* a part that plays every MIDI channel */
+enum { SZ_ALL, SZ_LO, SZ_HI, SZ_S1, SZ_S2, SZ_S3, SZ_S4, SZ_OFF };   /* as vz1.c's Z_* */
+
+typedef struct { uint8_t on, ch, poly, zone, vmin, vmax, sustain, loaded; } slot_part_t;
+static vz_patch_t slot_patch[VZ_NPART];
+static slot_part_t slot_pt[VZ_NPART];
+static uint8_t slot_split[4];                   /* an operation's bytes 16..19: the split, the 3 of 1/2/3/4 */
+static uint32_t slot_nparts;
 
 static void slot_reset(void)
 {
+    uint32_t k;
     memset(vz_voice, 0, sizeof vz_voice);
     memset(vz_part, 0, sizeof vz_part);
+    memset(slot_pt, 0, sizeof slot_pt);
     vz_age = 0;
     vz_master_q12 = 0;
-    slot_sustain = slot_loaded = 0;
-}
-
-static void slot_load(const uint8_t *voice)     /* sounding notes take the new voice at once */
-{
-    vz_decode(&slot_patch, voice);
-    vz_part[0].patch = &slot_patch;
+    for (k = 0; k < VZ_NPART; k++) vz_part[k].patch = &slot_patch[k];
+    slot_nparts = 1;                            /* NORMAL */
+    slot_pt[0].on = 1; slot_pt[0].ch = SLOT_ANY_CH; slot_pt[0].poly = 16; slot_pt[0].zone = SZ_ALL;
+    slot_pt[0].vmin = 1; slot_pt[0].vmax = 127;
     vz_part[0].level_q15 = 32767;
-    slot_loaded = 1;
+    slot_split[0] = 60; slot_split[1] = 52; slot_split[2] = 68; slot_split[3] = 84;
 }
 
-static vz_voice_t *slot_alloc(void)             /* free, else the oldest released, else the oldest */
+static void slot_load_part(uint32_t k, const uint8_t *voice)   /* sounding notes take the new voice at once */
 {
-    uint32_t v, best = 0xFFFFFFFFu;
-    vz_voice_t *pick = &vz_voice[0];
+    if (k >= VZ_NPART) return;
+    vz_decode(&slot_patch[k], voice);
+    vz_part[k].patch = &slot_patch[k];
+    slot_pt[k].loaded = 1;
+}
+
+static void slot_load(const uint8_t *voice) { slot_load_part(0, voice); }   /* part 1: the plugin's voice */
+
+/* the mode's layout: how many parts, the split points (an operation's bytes 16..19) */
+static void slot_layout(uint32_t nparts, const uint8_t *split)
+{
+    uint32_t i;
+    slot_nparts = nparts < 1u ? 1u : nparts > VZ_NPART ? VZ_NPART : nparts;
+    for (i = 0; i < 4u; i++) slot_split[i] = split[i];
+}
+
+/* a part: on, MIDI channel (0..15, SLOT_ANY_CH), polyphony (16: the voices' own stealing), zone, level (Q15),
+ * pitch (Q12 semitones: COMBINATION PITCH), velocity split */
+static void slot_part(uint32_t k, uint32_t on, uint32_t ch, uint32_t poly, uint32_t zone, int32_t level_q15,
+                      int32_t pitch_q12, uint32_t vmin, uint32_t vmax)
+{
+    slot_part_t *p;
+    if (k >= VZ_NPART) return;
+    p = &slot_pt[k];
+    p->on = on != 0;
+    p->ch = (uint8_t)(ch > SLOT_ANY_CH ? SLOT_ANY_CH : ch);
+    p->poly = (uint8_t)(poly > 16u ? 16u : poly);
+    p->zone = (uint8_t)(zone > (uint32_t)SZ_OFF ? (uint32_t)SZ_OFF : zone);
+    p->vmin = (uint8_t)vmin;
+    p->vmax = (uint8_t)vmax;
+    vz_part[k].level_q15 = level_q15;
+    vz_part[k].pitch_q12 = pitch_q12;
+}
+
+static int slot_in_zone(uint32_t zone, uint32_t note)   /* as vz1.c in_zone */
+{
+    switch (zone) {
+    case SZ_ALL: return 1;
+    case SZ_LO: return note < slot_split[0];
+    case SZ_HI: return note >= slot_split[0];
+    case SZ_S1: return note < slot_split[1];
+    case SZ_S2: return note >= slot_split[1] && note < slot_split[2];
+    case SZ_S3: return note >= slot_split[2] && note < slot_split[3];
+    case SZ_S4: return note >= slot_split[3];
+    default: return 0;
+    }
+}
+
+static int slot_hears(uint32_t k, uint32_t ch)
+{
+    return k < slot_nparts && slot_pt[k].on && (slot_pt[k].ch == SLOT_ANY_CH || slot_pt[k].ch == ch);
+}
+
+static vz_voice_t *slot_alloc(uint32_t k)       /* the part's POLY; free, else the oldest released, else the oldest */
+{
+    uint32_t v, best = 0xFFFFFFFFu, n = 0;
+    vz_voice_t *pick = &vz_voice[0], *oldest_part = 0;
+    if (slot_pt[k].poly < 16u) {                /* (as vz1.c voice_alloc: a part at its POLY gives up its oldest) */
+        for (v = 0; v < VZ_NVOICE; v++)
+            if (vz_voice[v].active && vz_voice[v].part == k) {
+                n++;
+                if (!oldest_part || vz_voice[v].age < oldest_part->age) oldest_part = &vz_voice[v];
+            }
+        if (n >= slot_pt[k].poly && oldest_part) { vz_voice_kill(oldest_part); return oldest_part; }
+    }
     for (v = 0; v < VZ_NVOICE; v++) {
         vz_voice_t *x = &vz_voice[v];
         uint32_t score = !x->active ? 0u : !x->gate ? 0x40000000u + x->age : 0x80000000u + x->age;
@@ -36,47 +107,59 @@ static vz_voice_t *slot_alloc(void)             /* free, else the oldest release
     return pick;
 }
 
-static void slot_note_off(uint32_t note)
+static void slot_note_off(uint32_t ch, uint32_t note)
 {
     uint32_t i;
     for (i = 0; i < VZ_NVOICE; i++) {
         vz_voice_t *v = &vz_voice[i];
-        if (!v->active || !v->gate || v->key != note) continue;
-        if (slot_sustain) v->held = 0;          /* (it ends when the pedal goes up) */
+        if (!v->active || !v->gate || v->key != note || !slot_hears(v->part, ch)) continue;
+        if (slot_pt[v->part].sustain) v->held = 0;   /* (it ends when the pedal goes up) */
         else vz_note_off(v);
     }
 }
 
-static void slot_note_on(uint32_t note, uint32_t vel)
+static void slot_note_on(uint32_t ch, uint32_t note, uint32_t vel)
 {
-    vz_voice_t *v;
-    uint32_t i;
-    if (!slot_loaded || note > 127u) return;
-    if (!vel) { slot_note_off(note); return; }
-    for (i = 0; i < VZ_NVOICE; i++)             /* the same key again: that note goes */
-        if (vz_voice[i].active && vz_voice[i].key == note) vz_voice_kill(&vz_voice[i]);
-    v = slot_alloc();
-    vz_note_on(v, 0, note, vel > 127u ? 127u : vel, (int32_t)0x80000000);
-    v->key = (uint8_t)note;
+    uint32_t i, k;
+    if (note > 127u) return;
+    if (!vel) { slot_note_off(ch, note); return; }
+    if (vel > 127u) vel = 127u;
+    for (k = 0; k < slot_nparts; k++) {
+        vz_voice_t *v;
+        if (!slot_hears(k, ch) || !slot_pt[k].loaded || !slot_pt[k].poly || !slot_in_zone(slot_pt[k].zone, note)) continue;
+        if (vel < slot_pt[k].vmin || vel > slot_pt[k].vmax) continue;   /* VEL SPLIT */
+        for (i = 0; i < VZ_NVOICE; i++)         /* the same key again: that part's note goes */
+            if (vz_voice[i].active && vz_voice[i].part == k && vz_voice[i].key == note) vz_voice_kill(&vz_voice[i]);
+        v = slot_alloc(k);
+        vz_note_on(v, k, note, vel, (int32_t)0x80000000);
+        v->key = (uint8_t)note;
+    }
 }
 
-static void slot_sustain_set(int on)
+static void slot_sustain_set(uint32_t ch, int on)
 {
-    uint32_t i;
-    slot_sustain = on != 0;
-    if (!slot_sustain)
-        for (i = 0; i < VZ_NVOICE; i++)
-            if (vz_voice[i].active && vz_voice[i].gate && !vz_voice[i].held) vz_note_off(&vz_voice[i]);
+    uint32_t i, k;
+    for (k = 0; k < slot_nparts; k++) {
+        if (!slot_hears(k, ch)) continue;
+        slot_pt[k].sustain = on != 0;
+        if (!on)
+            for (i = 0; i < VZ_NVOICE; i++)
+                if (vz_voice[i].active && vz_voice[i].part == k && vz_voice[i].gate && !vz_voice[i].held)
+                    vz_note_off(&vz_voice[i]);
+    }
 }
 
-static void slot_bend(int32_t q12) { vz_part[0].bend_q12 = q12; }   /* semitones, Q12 */
+static void slot_bend(uint32_t ch, int32_t q12) /* semitones, Q12 */
+{
+    uint32_t k;
+    for (k = 0; k < slot_nparts; k++) if (slot_hears(k, ch)) vz_part[k].bend_q12 = q12;
+}
 
 static void slot_all_off(void)
 {
     uint32_t i;
     for (i = 0; i < VZ_NVOICE; i++) vz_voice_kill(&vz_voice[i]);
-    vz_part[0].notes = 0;
-    slot_sustain = 0;
+    for (i = 0; i < VZ_NPART; i++) { vz_part[i].notes = 0; slot_pt[i].sustain = 0; }
 }
 
 static uint32_t slot_active(void)
@@ -86,12 +169,12 @@ static uint32_t slot_active(void)
     return n;
 }
 
-static void slot_levels(float *lvl)             /* each module's envelope now, the loudest note's, 0..1 */
+static void slot_levels(float *lvl)             /* part 1's modules' envelopes now, the loudest note's, 0..1 */
 {
     uint32_t i, m;
     int32_t top[8] = {0, 0, 0, 0, 0, 0, 0, 0};
     for (i = 0; i < VZ_NVOICE; i++) {
-        if (!vz_voice[i].active) continue;
+        if (!vz_voice[i].active || vz_voice[i].part != 0u) continue;
         for (m = 0; m < 8u; m++) if (vz_voice[i].amp[m] > top[m]) top[m] = vz_voice[i].amp[m];
     }
     for (m = 0; m < 8u; m++) lvl[m] = top[m] >= 32767 ? 1.0f : (float)top[m] * (1.0f / 32767.0f);
@@ -102,7 +185,7 @@ static void slot_render(float *out)             /* VZ_BLOCK frames, mono, with t
     int32_t mix[2u * VZ_BLOCK];
     uint32_t i;
     memset(mix, 0, sizeof mix);
-    if (slot_loaded) vz_render(mix, VZ_BLOCK);
+    if (slot_pt[0].loaded) vz_render(mix, VZ_BLOCK);
     for (i = 0; i < VZ_BLOCK; i++) {
         int32_t x = mix[2u * i], a = x < 0 ? -x : x;
         if (a > 16384) { a = 16384 + ((a - 16384) >> 1); if (a > 32767) a = 32767; x = x < 0 ? -a : a; }
@@ -110,5 +193,6 @@ static void slot_render(float *out)             /* VZ_BLOCK frames, mono, with t
     }
 }
 
-static const VZSlotApi api = {slot_reset, slot_load, slot_note_on, slot_note_off, slot_sustain_set, slot_bend,
-                              slot_all_off, slot_active, slot_levels, slot_render};
+static const VZSlotApi api = {slot_reset, slot_load, slot_load_part, slot_layout, slot_part, slot_note_on,
+                              slot_note_off, slot_sustain_set, slot_bend, slot_all_off, slot_active, slot_levels,
+                              slot_render};

@@ -31,6 +31,7 @@ from zyngui import zynthian_gui_config
 from zyngui import zynthian_widget_base
 
 MODES = (("MIX", "+"), ("PHASE", ">"), ("RING", "×"))
+PLAY_MODES = ("", "COMBI", "OP MEM", "MULTI")   # the Mode control, short (NORMAL: not shown)
 FLOOR_DB = -48.0    # an envelope this low (or lower) draws as an empty bar
 HEARD = "#f99e33"   # a heard module's bar (as the native GUI)
 MODULATING = "#40adf2"  # a modulator's bar
@@ -137,10 +138,10 @@ class zynthian_widget_vz_riban(zynthian_widget_base.zynthian_widget_base):
         cv.itemconfigure(self.name, font=font_name)
         cv.coords(self.notes, w - pad, top_h / 2)
         cv.itemconfigure(self.notes, font=font_label)
-        # the legend, in the middle of the top row
+        # the legend, in the top row between the name and the mode
         font_legend = (ff, max(7, int(font_label[1] * 0.8)))
         sq = max(6, int(font_legend[1] * 0.9))
-        lx, ly = w * 0.52, top_h / 2
+        lx, ly = w * 0.42, top_h / 2   # (room at the right for the mode and the notes)
         cv.coords(self.legend[0], lx - pad / 2, ly)
         cv.coords(self.legend[1], lx, ly - sq / 2, lx + sq, ly + sq / 2)
         cv.coords(self.legend[2], lx + sq + pad / 2, ly)
@@ -180,9 +181,14 @@ class zynthian_widget_vz_riban(zynthian_widget_base.zynthian_widget_base):
             cv.itemconfigure(self.name, text=name)
 
         notes = int(mon.get("notes", 0) or 0)
-        if self.last.get("notes") != notes:
-            self.last["notes"] = notes
-            cv.itemconfigure(self.notes, text=f"{notes} note{'' if notes == 1 else 's'}" if notes else "")
+        try:
+            mode = PLAY_MODES[int(self.processor.controllers_dict["mode"].value)]
+        except Exception:
+            mode = ""
+        if self.last.get("notes") != (notes, mode):
+            self.last["notes"] = (notes, mode)
+            text = f"{notes} note{'' if notes == 1 else 's'}" if notes else ""
+            cv.itemconfigure(self.notes, text=f"{mode}  {text}".strip())
 
         layout = int(mon.get("layout", 0) or 0)
         if self.last.get("layout") != layout:

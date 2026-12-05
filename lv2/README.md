@@ -5,9 +5,13 @@ VZ-10M compatible iPD synthesizer, playing one VZ voice with 16 notes. Built wit
 with a native GUI (X11, Cairo) and a [zynthian](https://zynthian.org) widget (`zyngui:widget`) in the same bundle.
 
 - URI `urn:riban:vz-riban` · symbol `vz_riban` · GPL-3.0-only (as the repository)
-- Mono out, MIDI in: notes, sustain, pitch bend, all notes off, and VZ-1 voice dumps (SysEx), as
+- Mono out, MIDI in: notes, sustain, pitch bend, all notes off, and VZ-1 voice and operation dumps (SysEx), as
   [VZ Editor](https://riban-bw.github.io/vz-editor/) sends them
-- 51 controls in 13 pages (Voice, Lines, Ext phase, Module 1..8, Vibrato, Tremolo); the whole voice (envelopes, key
+- The VZ-1's four modes (the Mode page): NORMAL, COMBINATION (up to 4 voices split or layered by the key assign),
+  OPERATION MEMORY (an operation as a VZ-1 or VZ Editor sends it) and MULTI CHANNEL (8 parts on their own MIDI
+  channels); the parts' voices come from the 128 VZ-riban voices
+- 88 controls in 23 pages (Mode, 4-way split, Voice, Lines, Ext phase, Module 1..8, Vibrato, Tremolo, Part 1..8);
+  the whole voice (envelopes, key
   follow, velocity...) is the plugin's state, so presets and snapshots keep everything
 - Presets: the 128 VZ-riban voices (`assets/banks/`), in 16 banks of 8, a style a bank
 - At 44.1 kHz the sound is the FM-1's, sample for sample; at other rates the engine runs at 44.1 kHz and is resampled

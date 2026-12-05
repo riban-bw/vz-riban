@@ -5,6 +5,15 @@
  *   (vz_voice.hpp); a voice dump (SysEx Tone Data 1, as VZ Editor sends it) replaces it whole.
  * - The engine runs at 44.1 kHz as on the FM-1, in blocks of VZ_BLOCK frames; Resampler.hpp converts to the host's
  *   rate. MIDI events take effect at the block they fall in.
+ * - The mode (the Mode page), as the VZ-1's (firmware/src/vz1.c perf_setup, note_on):
+ *   NORMAL: the voice on every channel, 16 notes.
+ *   COMBINATION: the operation (the plugin's second state, "operation": key assign, split points, 4 patches with
+ *     their voices, levels, pitch, velocity split), patch 1 playing the plugin's voice (so the controls, the
+ *     presets and a voice dump edit it), patches 2..4 voices of the memories.
+ *   OPERATION MEMORY: the operation as it is (an Operation Data dump from a VZ-1 or VZ Editor plays as written):
+ *     the 4 patches all voices of the memories.
+ *   MULTI CHANNEL: parts 1..8 on their MIDI channels, each with its polyphony and level; part 1 the plugin's voice.
+ *   The parts share the 16 voices. The Part pages set the parts (2..4: the operation's patches too).
  * - The outputs (notes, the modules' envelope levels) are what the widget and the GUI draw, not audio: they are
  *   updated kMeterHz times a second, the levels in kMeterStepDb steps, so a host forwards a change (and a GUI
  *   redraws) a few times a second, not at every period with every wobble of a tremolo.
@@ -25,6 +34,8 @@
 #include "Resampler.hpp"
 
 #include "vz_bank_init.h"   // firmware/gen: VZ_BANK_INIT_VOICE[0] is the INIT voice (the controls' defaults)
+#include "vz_bank_preset.h" // the memories the parts' voices come from: VZ-riban-1 (1A-1 .. 1H-8, the VZ-1's INTERNAL)
+#include "vz_bank_card.h"   //   and VZ-riban-2 (2A-1 .. 2H-8, its CARD), as the presets
 
 #include <atomic>
 #include <cmath>
@@ -41,15 +52,18 @@ class VZRibanPlugin : public Plugin
 {
 public:
     VZRibanPlugin()
-        : Plugin(kParamCount, 0, 1)  // parameters, programs, states (the voice)
+        : Plugin(kParamCount, 0, 2)  // parameters, programs, states (the voice, the operation)
     {
         for (uint32_t i = 0; i < kParamCount; ++i)
             fValues[i] = kParams[i].def;
         std::memcpy(fVoice, VZ_BANK_INIT_VOICE[0], kVoiceLen);
         std::memcpy(fShown, fVoice, kVoiceLen);
+        vzv::opInit(fOp);
+        fOpHandoff.show(fOp);
         fSlot = vzSlotClaim();
         fEngine = fSlot >= 0 ? kVZSlotApi[fSlot] : nullptr;
         loadVoice();
+        applyMode(true);
         for (int k = 0; k <= kMeterSteps; ++k)
             fMeterLevel[k] = std::pow(10.0f, -static_cast<float>(k * kMeterStepDb) / 20.0f);
         sampleRateChanged(getSampleRate());
@@ -125,6 +139,8 @@ protected:
         fValues[index] = value;
         if (index == kParamBend)
             applyBend();
+        else if (index <= kParamSplit34 || index >= kParamP1Ch)
+            modeSet(index, value);
         else if (vzv::set(fVoice, index, value))
             fVoiceChanged = true;
     }
@@ -134,6 +150,19 @@ protected:
 
     void initState(const uint32_t index, State& state) override
     {
+        if (index == 1)
+        {
+            uint8_t o[vzv::kOpLen];
+            char hex[2 * vzv::kOpLen + 1];
+            vzv::opInit(o);
+            vzv::toHex(o, hex, vzv::kOpLen);
+            state.key = "operation";
+            state.label = "Operation";
+            state.description = "The combination: a VZ operation (100 bytes as hex, docs/VZ1-DATA.md)";
+            state.defaultValue = hex;
+            state.hints = kStateIsHostReadable | kStateIsOnlyForDSP;   // its key: urn:riban:vz-riban#operation
+            return;
+        }
         if (index != 0)
             return;
         char hex[2 * kVoiceLen + 1];
@@ -147,6 +176,13 @@ protected:
 
     void setState(const char* const key, const char* const value) override
     {
+        if (std::strcmp(key, "operation") == 0)
+        {
+            uint8_t o[vzv::kOpLen];
+            if (vzv::fromHex(value, o, vzv::kOpLen) && fOpHandoff.give(o) && !fActive)
+                takePending();   // not running: apply it now
+            return;
+        }
         if (std::strcmp(key, "voice") != 0)
             return;
         uint8_t v[kVoiceLen];
@@ -172,6 +208,14 @@ protected:
 
     String getState(const char* const key) const override
     {
+        if (std::strcmp(key, "operation") == 0)
+        {
+            uint8_t o[vzv::kOpLen];
+            char hex[2 * vzv::kOpLen + 1];
+            fOpHandoff.read(o);
+            vzv::toHex(o, hex, vzv::kOpLen);
+            return String(hex);
+        }
         if (std::strcmp(key, "voice") != 0)
             return String();
         uint8_t v[kVoiceLen];
@@ -207,6 +251,9 @@ protected:
         fMeterCount = fMeterPeriod;   // the first run publishes the outputs
         if (fEngine != nullptr)
             fEngine->allOff();
+        for (uint32_t c = 0; c < 16; ++c)
+            fBendNorm[c] = 0.0f;
+        applyBend();
         fActive = true;
     }
 
@@ -301,27 +348,29 @@ private:
                 loadVoice();   // now: a note right after it plays it
                 syncParams();
             }
+            else if (vzv::parseOpDump(d, e.size, v))
+                takeOp(v);
             return;
         }
-        const uint8_t status = d[0] & 0xF0;
+        const uint8_t status = d[0] & 0xF0, ch = d[0] & 0x0F;
         switch (status)
         {
         case 0x90:
             if (e.size >= 3)
-                fEngine->noteOn(d[1] & 0x7F, d[2] & 0x7F);
+                fEngine->noteOn(ch, d[1] & 0x7F, d[2] & 0x7F);
             break;
         case 0x80:
             if (e.size >= 3)
-                fEngine->noteOff(d[1] & 0x7F);
+                fEngine->noteOff(ch, d[1] & 0x7F);
             break;
         case 0xB0:
             if (e.size < 3)
                 break;
             switch (d[1])
             {
-            case 64: fEngine->sustain(d[2] >= 64); break;
+            case 64: fEngine->sustain(ch, d[2] >= 64); break;
             case 120: case 123: fEngine->allOff(); break;
-            case 121: fBendNorm = 0.0f; applyBend(); fEngine->sustain(0); break;
+            case 121: fBendNorm[ch] = 0.0f; applyBend(ch); fEngine->sustain(ch, 0); break;
             default: break;
             }
             break;
@@ -329,8 +378,8 @@ private:
             if (e.size >= 3)
             {
                 const int raw = (d[1] & 0x7F) | ((d[2] & 0x7F) << 7);
-                fBendNorm = static_cast<float>(raw - 8192) / 8192.0f;
-                applyBend();
+                fBendNorm[ch] = static_cast<float>(raw - 8192) / 8192.0f;
+                applyBend(ch);
             }
             break;
         default:
@@ -338,14 +387,149 @@ private:
         }
     }
 
-    void applyBend()
+    void applyBend(const uint32_t ch)
     {
         if (fEngine != nullptr)
-            fEngine->bend(static_cast<int32_t>(fBendNorm * fValues[kParamBend] * 4096.0f));
+            fEngine->bend(ch, static_cast<int32_t>(fBendNorm[ch] * fValues[kParamBend] * 4096.0f));
+    }
+
+    void applyBend()
+    {
+        for (uint32_t c = 0; c < 16; ++c)
+            applyBend(c);
+    }
+
+    // ---- the mode
+    // The key assigns (operation byte 0): where patches 1..4 play, and whether they are layered (vz1.c KA[])
+    enum Zone : uint8_t { kAll, kLo, kHi, kS1, kS2, kS3, kS4, kOff };
+    struct KeyAssign { uint8_t zone[4], layered; };
+    static const KeyAssign& keyAssign(const uint8_t o0)
+    {
+        static const KeyAssign KA[9] = {
+            {{kAll, kAll, kOff, kOff}, 1}, {{kLo, kHi, kOff, kOff}, 0}, {{kAll, kAll, kAll, kAll}, 1},
+            {{kLo, kLo, kHi, kHi}, 1},     {{kLo, kOff, kHi, kOff}, 0}, {{kLo, kOff, kHi, kHi}, 1},
+            {{kLo, kLo, kHi, kOff}, 1},    {{kLo, kLo, kLo, kHi}, 1},   {{kS1, kS2, kS3, kS4}, 0},
+        };
+        return KA[o0 <= 8 ? o0 : 0];
+    }
+
+    // a voice of the memories: 0..63 VZ-riban-1, 64..127 VZ-riban-2 (an operation's byte: bit 6 the second)
+    static const uint8_t* memoryVoice(const uint32_t n)
+    {
+        return n & 64u ? VZ_BANK_CARD_VOICE[n & 63u] : VZ_BANK_PRESET_VOICE[n & 63u];
+    }
+    static uint8_t opVoice(const uint32_t n) { return static_cast<uint8_t>((n & 64u ? 0x40u : 0u) | (n & 63u)); }
+    uint8_t* sd(const uint32_t k) { return fOp + 28 + 18 * k; }   // patch k's sound data in the operation
+
+    // A Mode or Part control: the operation's field it is, then the engine's parts
+    void modeSet(const uint32_t index, const float value)
+    {
+        const int x = static_cast<int>(std::lround(value));
+        bool restart = index == kParamMode || index == kParamKeyAssign, opChanged = true;
+        if (index == kParamKeyAssign) fOp[0] = static_cast<uint8_t>(x < 0 ? 0 : x > 8 ? 8 : x);
+        else if (index == kParamSplit) fOp[16] = static_cast<uint8_t>(x);
+        else if (index >= kParamSplit12 && index <= kParamSplit34) fOp[17 + index - kParamSplit12] = static_cast<uint8_t>(x);
+        else if (index == kParamP2Voice || index == kParamP3Voice || index == kParamP4Voice)
+        {
+            sd(index == kParamP2Voice ? 1 : index == kParamP3Voice ? 2 : 3)[0] = opVoice(static_cast<uint32_t>(x));
+            restart = true;   // (as the panel: a new voice silences the parts)
+        }
+        else if (index == kParamP1Level || index == kParamP2Level || index == kParamP3Level || index == kParamP4Level)
+            sd(index == kParamP1Level ? 0 : index == kParamP2Level ? 1 : index == kParamP3Level ? 2 : 3)[12] =
+                static_cast<uint8_t>(x < 0 ? 0 : x > 99 ? 99 : x);
+        else
+        {
+            opChanged = false;   // the mode, a part's MIDI channel, poly, voice 5..8: not in the operation
+            restart = restart || index == kParamP5Voice || index == kParamP6Voice || index == kParamP7Voice ||
+                      index == kParamP8Voice;
+        }
+        if (opChanged)
+            fOpHandoff.show(fOp);
+        applyMode(restart);
+    }
+
+    // An operation (a state restore, a SysEx dump): the Mode and Part controls show it
+    void takeOp(const uint8_t* o)
+    {
+        std::memcpy(fOp, o, vzv::kOpLen);
+        if (fOp[0] > 8)
+            fOp[0] = 0;
+        fOpHandoff.show(fOp);
+        fValues[kParamKeyAssign] = fOp[0];
+        fValues[kParamSplit] = fOp[16];
+        for (uint32_t i = 0; i < 3; ++i)
+            fValues[kParamSplit12 + i] = fOp[17 + i];
+        static const uint32_t voiceParam[4] = {0, kParamP2Voice, kParamP3Voice, kParamP4Voice};
+        static const uint32_t levelParam[4] = {kParamP1Level, kParamP2Level, kParamP3Level, kParamP4Level};
+        for (uint32_t k = 0; k < 4; ++k)
+        {
+            if (k)
+                fValues[voiceParam[k]] = static_cast<float>((sd(k)[0] & 0x40u ? 64u : 0u) | (sd(k)[0] & 63u));
+            fValues[levelParam[k]] = sd(k)[12] > 99 ? 99.0f : sd(k)[12];
+        }
+        applyMode(true);
+    }
+
+    // a part plays voice src: -1 the plugin's voice, else a voice of the memories (decoded only when it changes)
+    void partVoice(const uint32_t k, const int src)
+    {
+        if (fPartSrc[k] == src)
+            return;
+        fPartSrc[k] = src;
+        fEngine->loadPart(k, src < 0 ? fVoice : memoryVoice(static_cast<uint32_t>(src)));
+    }
+
+    // The engine's parts from the mode, the operation and the Part controls (vz1.c perf_setup)
+    void applyMode(const bool restart)
+    {
+        if (fEngine == nullptr)
+            return;
+        if (restart)
+            fEngine->allOff();
+        const uint32_t mode = static_cast<uint32_t>(fValues[kParamMode]);
+        static const uint32_t voiceParam[8] = {0, kParamP2Voice, kParamP3Voice, kParamP4Voice,
+                                               kParamP5Voice, kParamP6Voice, kParamP7Voice, kParamP8Voice};
+        if (mode == 1 || mode == 2)   // COMBINATION, OPERATION MEMORY
+        {
+            const KeyAssign& ka = keyAssign(fOp[0]);
+            fEngine->layout(4, fOp + 16);
+            for (uint32_t k = 0; k < 4; ++k)
+            {
+                const uint8_t* s = sd(k);
+                partVoice(k, k == 0 && mode == 1 ? -1 : static_cast<int>((s[0] & 0x40u ? 64u : 0u) | (s[0] & 63u)));
+                int32_t pitch = (s[14] & 0x7F) * 4096 + (s[13] >> 2) * 64;   // COMBINATION PITCH (MENU 2-08)
+                if (!(s[14] & 0x80u))
+                    pitch = -pitch;
+                fEngine->part(k, ka.zone[k] != kOff, kVZAnyChannel, 16, ka.zone[k], (s[12] > 99 ? 99 : s[12]) * 331,
+                              pitch, ka.layered ? s[15] : 1, ka.layered ? s[16] : 127);
+            }
+        }
+        else if (mode == 3)           // MULTI CHANNEL
+        {
+            fEngine->layout(8, fOp + 16);
+            for (uint32_t k = 0; k < 8; ++k)
+            {
+                const uint32_t level = k ? voiceParam[k] + 3 : kParamP1Level;   // a Part page: voice, ch, poly, level
+                const uint32_t ch = level - 2, poly = level - 1;
+                partVoice(k, k ? static_cast<int>(fValues[voiceParam[k]]) : -1);
+                fEngine->part(k, fValues[poly] > 0.5f, static_cast<uint32_t>(fValues[ch]) - 1,
+                              static_cast<uint32_t>(fValues[poly]), kAll, static_cast<int32_t>(fValues[level]) * 331, 0, 1, 127);
+            }
+        }
+        else                          // NORMAL
+        {
+            fEngine->layout(1, fOp + 16);
+            partVoice(0, -1);
+            fEngine->part(0, 1, kVZAnyChannel, 16, kAll, 32767, 0, 1, 127);
+        }
+        applyBend();
     }
 
     void takePending()
     {
+        uint8_t o[vzv::kOpLen];
+        if (fOpHandoff.take(o))
+            takeOp(o);
         int expected = 2;
         if (!fPendingState.compare_exchange_strong(expected, 3))
             return;
@@ -359,16 +543,18 @@ private:
     void syncParams()
     {
         for (uint32_t i = 0; i < vzv::kNumInputs; ++i)
-            if (i != kParamBend)
+            if (vzv::inVoice(i))
                 fValues[i] = vzv::get(fVoice, i);
     }
 
-    // The voice changed: the engine takes it, and getState() sees it
+    // The voice changed: the parts playing it take it, and getState() sees it
     void loadVoice()
     {
         fVoiceChanged = false;
         if (fEngine != nullptr)
-            fEngine->load(fVoice);
+            for (uint32_t k = 0; k < 8; ++k)
+                if (fPartSrc[k] == -1)
+                    fEngine->loadPart(k, fVoice);
         fValues[kParamLayout] = static_cast<float>(vzv::layout(fVoice));
         for (uint32_t i = 0; i < 4; ++i)
             fValues[kParamName1 + i] = static_cast<float>(vzv::namePart(fVoice, i));
@@ -391,7 +577,62 @@ private:
     float fBlock[VZ_BLOCK] = {};
     uint32_t fBlockPos = VZ_BLOCK;
     Resampler fResampler;
-    float fBendNorm = 0.0f;
+    float fBendNorm[16] = {};             // each MIDI channel's pitch bend, -1..1
+    uint8_t fOp[vzv::kOpLen];             // the operation (COMBINATION, OPERATION MEMORY): audio thread
+    int fPartSrc[8] = {-1, -2, -2, -2, -2, -2, -2, -2};   // what each engine part has loaded (partVoice)
+
+    // the operation's state: setState() hands one to run(); getState() reads the copy run() publishes
+    struct OpHandoff
+    {
+        uint8_t pending[vzv::kOpLen], shown[vzv::kOpLen];
+        std::atomic<int> state{0};        // 0 free, 1 being written, 2 ready, 3 being read
+        std::atomic<uint32_t> seq{0};
+        bool give(const uint8_t* o)       // host thread
+        {
+            for (int tries = 0; tries < 100000; ++tries)
+            {
+                int expected = 0;
+                if (state.compare_exchange_weak(expected, 1))
+                    break;
+                expected = 2;
+                if (state.compare_exchange_weak(expected, 1))
+                    break;
+            }
+            if (state.load() != 1)
+                return false;
+            std::memcpy(pending, o, vzv::kOpLen);
+            state.store(2);
+            return true;
+        }
+        bool take(uint8_t* o)             // audio thread
+        {
+            int expected = 2;
+            if (!state.compare_exchange_strong(expected, 3))
+                return false;
+            std::memcpy(o, pending, vzv::kOpLen);
+            state.store(0);
+            return true;
+        }
+        void show(const uint8_t* o)       // audio thread
+        {
+            seq.fetch_add(1, std::memory_order_acq_rel);
+            std::memcpy(shown, o, vzv::kOpLen);
+            seq.fetch_add(1, std::memory_order_release);
+        }
+        void read(uint8_t* o) const       // host thread
+        {
+            for (;;)
+            {
+                const uint32_t s1 = seq.load(std::memory_order_acquire);
+                if (s1 & 1u)
+                    continue;
+                std::memcpy(o, shown, vzv::kOpLen);
+                std::atomic_thread_fence(std::memory_order_acquire);
+                if (seq.load(std::memory_order_relaxed) == s1)
+                    break;
+            }
+        }
+    } fOpHandoff;
     uint32_t fZeroRun = 0;                // engine samples in a row that were 0
     uint32_t fMeterPeriod = 3200, fMeterCount = 0;
     float fMeterLevel[kMeterSteps + 1];

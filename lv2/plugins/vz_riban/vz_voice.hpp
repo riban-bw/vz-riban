@@ -152,6 +152,10 @@ static inline bool set(uint8_t* v, const uint32_t id, const float value)
 }
 
 static constexpr uint32_t kNumInputs = kParamNotes;   // the controls; the outputs follow
+static constexpr uint32_t kOpLen = 100;                // an operation (docs/VZ1-DATA.md): a combination's data
+
+// A control that is a field of the voice (the others: bend range, the mode and its parts)
+static inline bool inVoice(const uint32_t id) { return id >= kParamLevel && id <= kParamTremDelay && id != kParamBend; }
 
 // The `layout` output: line modes (2 bits each), EXT PHASE (3 bits), modules on (8 bits) — SPEC.md
 static inline uint32_t layout(const uint8_t* v)
@@ -181,15 +185,16 @@ static inline uint32_t namePart(const uint8_t* v, const uint32_t part)
     return x;
 }
 
-// A VZ-1 voice dump, Tone Data 1: F0 44 03 00 7n 00 II <672 nibbles, high first> CS F7 (any channel and area).
-// Returns true and fills out (336 bytes) when the message is one and its checksum is right.
-static inline bool parseVoiceDump(const uint8_t* d, const uint32_t n, uint8_t* out)
+// A VZ-1 dump of one voice (Tone Data 1, type 00, 336 bytes) or one operation (Operation Data 1, type 01, 100
+// bytes): F0 44 03 00 7n <type> II <the bytes as nibbles, high first> CS F7 (any channel and area).
+// Returns true and fills out (len bytes) when the message is one and its checksum is right.
+static inline bool parseDump(const uint8_t* d, const uint32_t n, const uint8_t type, const uint32_t len, uint8_t* out)
 {
-    if (n != 7 + 2 * kVoiceLen + 2 || d[0] != 0xF0 || d[1] != 0x44 || d[2] != 0x03 || d[3] != 0x00 ||
-        (d[4] & 0xF0u) != 0x70u || d[5] != 0x00 || d[n - 1] != 0xF7)
+    if (n != 7 + 2 * len + 2 || d[0] != 0xF0 || d[1] != 0x44 || d[2] != 0x03 || d[3] != 0x00 ||
+        (d[4] & 0xF0u) != 0x70u || d[5] != type || d[n - 1] != 0xF7)
         return false;
     uint32_t sum = 0;
-    for (uint32_t i = 0; i < kVoiceLen; ++i)
+    for (uint32_t i = 0; i < len; ++i)
     {
         const uint8_t hi = d[7 + 2 * i], lo = d[8 + 2 * i];
         if ((hi | lo) & 0xF0u)
@@ -197,28 +202,52 @@ static inline bool parseVoiceDump(const uint8_t* d, const uint32_t n, uint8_t* o
         out[i] = static_cast<uint8_t>(hi << 4 | lo);
         sum += out[i];
     }
-    return ((sum + d[7 + 2 * kVoiceLen]) & 0x7Fu) == 0;
+    return ((sum + d[7 + 2 * len]) & 0x7Fu) == 0;
+}
+static inline bool parseVoiceDump(const uint8_t* d, const uint32_t n, uint8_t* out) { return parseDump(d, n, 0x00, kVoiceLen, out); }
+static inline bool parseOpDump(const uint8_t* d, const uint32_t n, uint8_t* out) { return parseDump(d, n, 0x01, kOpLen, out); }
+
+// An operation as the VZ-1 initializes one (firmware/src/vz_store.h op_init, sd_init): KEY ASSIGN 1+2, split C4,
+// patch k the memory's voice k, level 99, velocity split all
+static inline void opInit(uint8_t* o)
+{
+    static const uint8_t pts[12] = {60, 52, 68, 84, 48, 72, 36, 48, 60, 72, 84, 96};
+    std::memset(o, 0, kOpLen);
+    std::memcpy(o + 1, "INIT OPERATE", 12);
+    std::memcpy(o + 16, pts, 12);
+    for (uint32_t k = 0; k < 4; ++k)
+    {
+        uint8_t* sd = o + 28 + 18 * k;
+        sd[0] = static_cast<uint8_t>(k);
+        sd[1] = 0x10;
+        sd[3] = 0x80 | 2u;
+        sd[4] = sd[6] = sd[8] = sd[10] = 0x80;
+        sd[12] = 99;
+        sd[14] = 0x80;
+        sd[15] = 1;
+        sd[16] = 127;
+    }
 }
 
-static inline void toHex(const uint8_t* v, char* hex)  // 2 * kVoiceLen + 1 chars
+static inline void toHex(const uint8_t* v, char* hex, const uint32_t len = kVoiceLen)  // 2 * len + 1 chars
 {
     static const char digits[] = "0123456789abcdef";
-    for (uint32_t i = 0; i < kVoiceLen; ++i)
+    for (uint32_t i = 0; i < len; ++i)
     {
         hex[2 * i] = digits[v[i] >> 4];
         hex[2 * i + 1] = digits[v[i] & 15u];
     }
-    hex[2 * kVoiceLen] = '\0';
+    hex[2 * len] = '\0';
 }
 
-static inline bool fromHex(const char* hex, uint8_t* v)
+static inline bool fromHex(const char* hex, uint8_t* v, const uint32_t len = kVoiceLen)
 {
     auto nib = [](const char c) -> int {
         return c >= '0' && c <= '9' ? c - '0' : c >= 'a' && c <= 'f' ? c - 'a' + 10 : c >= 'A' && c <= 'F' ? c - 'A' + 10 : -1;
     };
-    if (hex == nullptr || std::strlen(hex) != 2 * kVoiceLen)
+    if (hex == nullptr || std::strlen(hex) != 2 * len)
         return false;
-    for (uint32_t i = 0; i < kVoiceLen; ++i)
+    for (uint32_t i = 0; i < len; ++i)
     {
         const int hi = nib(hex[2 * i]), lo = nib(hex[2 * i + 1]);
         if (hi < 0 || lo < 0)

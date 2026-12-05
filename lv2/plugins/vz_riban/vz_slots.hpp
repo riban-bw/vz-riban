@@ -18,16 +18,24 @@
 
 #include "vz_tables.h"
 
+// The parts of the mode (vz_slot.inc): NORMAL 1, COMBINATION / OPERATION MEMORY 4, MULTI CHANNEL 8. A MIDI channel
+// is 0..15; a part on kVZAnyChannel plays them all.
+static constexpr uint32_t kVZAnyChannel = 16;
+
 struct VZSlotApi {
-    void (*reset)(void);
-    void (*load)(const uint8_t* voice);       // 336 bytes, decoded; sounding notes take it at once
-    void (*noteOn)(uint32_t note, uint32_t vel);
-    void (*noteOff)(uint32_t note);
-    void (*sustain)(int on);
-    void (*bend)(int32_t q12);                // semitones, Q12
+    void (*reset)(void);                      // NORMAL: part 1 on every channel, 16 notes
+    void (*load)(const uint8_t* voice);       // part 1's voice: 336 bytes, decoded; sounding notes take it at once
+    void (*loadPart)(uint32_t part, const uint8_t* voice);
+    void (*layout)(uint32_t parts, const uint8_t* split);   // how many parts play; the split points (4)
+    void (*part)(uint32_t part, uint32_t on, uint32_t ch, uint32_t poly, uint32_t zone, int32_t levelQ15,
+                 int32_t pitchQ12, uint32_t velMin, uint32_t velMax);   // zone: vz1.c's Z_ALL .. Z_OFF
+    void (*noteOn)(uint32_t ch, uint32_t note, uint32_t vel);
+    void (*noteOff)(uint32_t ch, uint32_t note);
+    void (*sustain)(uint32_t ch, int on);
+    void (*bend)(uint32_t ch, int32_t q12);   // semitones, Q12
     void (*allOff)(void);
     uint32_t (*active)(void);                 // notes sounding
-    void (*levels)(float* lvl);               // 8: each module's envelope now (the loudest note's), 0..1
+    void (*levels)(float* lvl);               // 8: part 1's modules' envelopes now (the loudest note's), 0..1
     void (*render)(float* out);               // VZ_BLOCK frames, mono, -1..1
 };
 

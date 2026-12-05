@@ -184,14 +184,19 @@ struct Host
     }
 
     // the "voice" state, through the plugin's LV2 state interface
-    std::string saveVoice()
+    std::string saveVoice() { return saveKey("#voice"); }
+    void restoreVoice(const std::string& hex) { restoreKey("#voice", hex); }
+
+    // a state (key: "#voice", "#operation"), through the plugin's LV2 state interface
+    std::string saveKey(const char* want)
     {
         const LV2_State_Interface* si = static_cast<const LV2_State_Interface*>(lilv_instance_get_extension_data(inst, LV2_STATE__interface));
         if (!si) return "";
-        struct Ctx { std::string voice; } ctx;
+        struct Ctx { std::string voice; const char* want; } ctx{"", want};
         auto store = [](LV2_State_Handle h, uint32_t key, const void* value, size_t size, uint32_t, uint32_t) -> LV2_State_Status {
             const char* k = unmapUri(nullptr, key);
-            if (k && std::strstr(k, "voice")) static_cast<Ctx*>(h)->voice.assign(static_cast<const char*>(value), strnlen(static_cast<const char*>(value), size));
+            Ctx* c = static_cast<Ctx*>(h);
+            if (k && std::strstr(k, c->want)) c->voice.assign(static_cast<const char*>(value), strnlen(static_cast<const char*>(value), size));
             return LV2_STATE_SUCCESS;
         };
         static LV2_Feature fMap = {LV2_URID__map, &gMap};
@@ -200,14 +205,14 @@ struct Host
         return ctx.voice;
     }
 
-    void restoreVoice(const std::string& hex)
+    void restoreKey(const char* want, const std::string& hex)
     {
         const LV2_State_Interface* si = static_cast<const LV2_State_Interface*>(lilv_instance_get_extension_data(inst, LV2_STATE__interface));
-        struct Ctx { std::string hex; LV2_URID string; } ctx{hex, mapUri(nullptr, LV2_ATOM__String)};
+        struct Ctx { std::string hex; LV2_URID string; const char* want; } ctx{hex, mapUri(nullptr, LV2_ATOM__String), want};
         auto retrieve = [](LV2_State_Handle h, uint32_t key, size_t* size, uint32_t* type, uint32_t* flags) -> const void* {
             Ctx* c = static_cast<Ctx*>(h);
             const char* k = unmapUri(nullptr, key);
-            if (!k || !std::strstr(k, "voice")) return nullptr;
+            if (!k || !std::strstr(k, c->want)) return nullptr;
             *size = c->hex.size() + 1; *type = c->string; *flags = LV2_STATE_IS_POD;
             return c->hex.c_str();
         };
@@ -247,6 +252,16 @@ static std::vector<uint8_t> voiceDump(const std::vector<uint8_t>& v)
     std::vector<uint8_t> m = {0xF0, 0x44, 0x03, 0x00, 0x70, 0x00, 0x40};
     uint32_t sum = 0;
     for (uint8_t b : v) { m.push_back(b >> 4); m.push_back(b & 15); sum += b; }
+    m.push_back(static_cast<uint8_t>((128 - sum % 128) % 128));
+    m.push_back(0xF7);
+    return m;
+}
+
+static std::vector<uint8_t> opDump(const std::vector<uint8_t>& o)   // Operation Data 1
+{
+    std::vector<uint8_t> m = {0xF0, 0x44, 0x03, 0x00, 0x70, 0x01, 0x40};
+    uint32_t sum = 0;
+    for (uint8_t b : o) { m.push_back(b >> 4); m.push_back(b & 15); sum += b; }
     m.push_back(static_cast<uint8_t>((128 - sum % 128) % 128));
     m.push_back(0xF7);
     return m;
@@ -311,7 +326,7 @@ int main(int argc, char** argv)
         Host h(44100);
         CHECK(h.inst != nullptr, "instantiates at 44.1 kHz");
         if (!h.inst) return 1;
-        CHECK(h.inputs == 51 && h.index.size() == 65, "51 controls, 14 outputs (%zu, %zu)", h.inputs, h.index.size() - h.inputs);
+        CHECK(h.inputs == 88 && h.index.size() == 102, "88 controls, 14 outputs (%zu, %zu)", h.inputs, h.index.size() - h.inputs);
         const auto idle = h.play(0.1);
         CHECK(rms(idle, 0, idle.size()) == 0.0, "silent with no notes");
         CHECK(h.name() == "INIT VOICE  " && h.get("notes") == 0, "outputs: name \"%s\", no notes", h.name().c_str());
@@ -382,6 +397,87 @@ int main(int argc, char** argv)
         h.play(0.05);
         CHECK(h.saveVoice() == ipd, "state restore: the voice is IPD GRAND's, saved back the same");
         CHECK(h.name() == "IPD GRAND   ", "state restore: name output \"%s\"", h.name().c_str());
+    }
+
+    {   // the modes (Mode page): COMBINATION layers / splits the operation's patches, OPERATION MEMORY plays an
+        // operation as written, MULTI CHANNEL plays the parts by MIDI channel; the 16 voices are shared
+        const auto& organ = bank[8];   // 1B-1 ROCK ORGAN
+        auto level = [](const std::vector<float>& x) { return rms(x, 4410, 30000); };
+        auto alone = [&](const std::vector<uint8_t>& v, int key) {   // a voice by itself in NORMAL
+            Host n(44100);
+            n.run({voiceDump(v)});
+            return n.play(0.8, {note(1, key, 100)});
+        };
+        {
+            Host h(44100);
+            h.set("mode", 1); h.run();   // COMBINATION, KEY ASSIGN 1+2: the voice and 1A-2 on every key
+            std::vector<std::vector<uint8_t>> keys;
+            for (int k = 0; k < 9; ++k) keys.push_back(note(1, 48 + k, 100));
+            h.play(0.2, keys);
+            CHECK(h.get("notes") == 16, "COMBINATION 1+2: 9 keys, 16 voices sounding (%g): 8 notes, 2 voices a note", h.get("notes"));
+        }
+        {
+            Host h(44100);
+            h.run({voiceDump(organ)});
+            h.set("mode", 1); h.set("key_assign", 1); h.set("split", 64); h.set("p2_voice", 17); h.run();   // 1/2, 1C-2
+            const auto lo = h.play(0.8, {note(1, 57, 100)});
+            CHECK(h.get("notes") == 1, "COMBINATION 1/2 split E4: one voice below (%g)", h.get("notes"));
+            const double a = level(lo), b = level(alone(organ, 57));
+            CHECK(std::fabs(20 * std::log10(a / b)) < 0.1, "  below: patch 1, the plugin's voice (%.2f dB from it alone)", 20 * std::log10(a / b));
+            h.run({{0xB0, 123, 0}}); h.play(0.3);
+            const auto hi = h.play(0.8, {note(1, 69, 100)});
+            const double c = level(hi), d = level(alone(bank[17], 69));
+            CHECK(h.get("notes") == 1 && std::fabs(20 * std::log10(c / d)) < 0.1,
+                  "  above: patch 2, voice 1C-2 (%.2f dB from it alone)", 20 * std::log10(c / d));
+        }
+        {
+            Host h(44100);
+            std::vector<uint8_t> op(100, 0);   // an operation: 1/2 split C4, patch 1 1B-1, patch 2 2C-6, levels 99
+            std::memcpy(op.data() + 1, "TEST OPERATE", 12);
+            op[0] = 1; op[16] = 60; op[17] = 52; op[18] = 68; op[19] = 84;
+            const uint8_t voices[4] = {8, 0x40 | 21, 2, 3};
+            for (int k = 0; k < 4; ++k)
+            {
+                uint8_t* sd = op.data() + 28 + 18 * k;
+                sd[0] = voices[k]; sd[1] = 0x10; sd[3] = 0x82; sd[12] = 99; sd[14] = 0x80; sd[15] = 1; sd[16] = 127;
+            }
+            h.set("mode", 2); h.run({opDump(op)});   // OPERATION MEMORY
+            std::string hex;
+            { char x[3]; for (uint8_t b : op) { std::snprintf(x, sizeof x, "%02x", b); hex += x; } }
+            CHECK(h.saveKey("#operation") == hex, "OPERATION MEMORY: an Operation Data dump is the operation state");
+            const auto x = h.play(0.8, {note(1, 57, 100)});
+            const double a = level(x), b = level(alone(organ, 57));
+            CHECK(std::fabs(20 * std::log10(a / b)) < 0.1, "  patch 1 plays the operation's voice 1B-1, not the plugin's (%.2f dB)", 20 * std::log10(a / b));
+            Host r(44100);
+            r.restoreKey("#operation", hex); r.set("mode", 2); r.run();
+            const auto y = r.play(0.8, {note(1, 57, 100)});
+            CHECK(r.saveKey("#operation") == hex && std::fabs(20 * std::log10(level(y) / b)) < 0.1, "  the operation state restores it");
+        }
+        {
+            Host h(44100);
+            h.run({voiceDump(organ)});
+            h.set("mode", 3); h.run();   // MULTI CHANNEL: part k on channel k, 2 notes each
+            h.play(0.3, {{0x90, 60, 100}, {0x90, 64, 100}, {0x90, 67, 100}});
+            CHECK(h.get("notes") == 2, "MULTI CHANNEL: 3 keys on channel 1, part 1 POLY 2: 2 notes (%g)", h.get("notes"));
+            h.run({{0xB0, 123, 0}}); h.play(0.3);
+            const auto x = h.play(0.8, {{0x91, 69, 100}});
+            const double c = level(x), d = level(alone(bank[1], 69));
+            CHECK(h.get("notes") == 1 && std::fabs(20 * std::log10(c / d)) < 0.1,
+                  "  channel 2: part 2, its voice 1A-2 (%.2f dB from it alone)", 20 * std::log10(c / d));
+            h.run({{0xB0, 123, 0}}); h.play(0.3);
+            h.play(0.3, {{0x9F, 60, 100}});
+            CHECK(h.get("notes") == 0, "  channel 16: no part, silent (%g)", h.get("notes"));
+            h.set("p2_poly", 0); h.run();
+            h.play(0.3, {{0x91, 60, 100}});
+            CHECK(h.get("notes") == 0, "  part 2 POLY 0: off (%g)", h.get("notes"));
+        }
+        {
+            Host h(44100);
+            h.set("mode", 3); h.run(); h.set("mode", 0); h.run();   // back to NORMAL: the voice on every channel
+            const auto x = h.play(1.0, {{0x95, 69, 100}});
+            const double f = frequency(x, 4410, 40000, 44100);
+            CHECK(h.get("notes") == 1 && std::fabs(f - 442.0) < 0.5, "NORMAL again: any channel, A4 = %.2f Hz", f);
+        }
     }
 
     {   // 48 kHz: resampled, same pitch, no sound idle

@@ -18,8 +18,9 @@ Status of each section: TODO / AGREED / DONE (implemented and tested on a zynthi
 ## I/O — AGREED
 - Audio: no input, 1 output (mono, as the VZ engine)
 - MIDI in: notes (16-note polyphony, the firmware's voice stealing), sustain (CC64), pitch bend, all notes off;
-  SysEx: a voice dump (and a memory dump, see Open questions), as VZ Editor sends them
-- Scope: NORMAL mode only, one voice at a time. No operations, combinations or multi channel.
+  SysEx: a voice dump, an operation dump (and a memory dump, see Open questions), as VZ Editor sends them
+- Scope: the four modes of the VZ-1 (see Modes). One voice is the plugin's own (presets, the controls, a voice
+  dump); the other parts play voices of the two memories (VZ-riban-1, -2: the presets' 128 voices).
 
 ## Controls (LV2 input ports) — DONE (pages and values checked on zynthian-v5)
 Pages = port groups, 4 controls per page in zynthian. Symbols are stable API. Every control edits a field of the
@@ -28,6 +29,10 @@ velocity, fixed pitch, the name) is kept whole in the state and edited in VZ Edi
 
 | Page | Symbol | Name | Range | Default | Unit | Type | Voice field / notes |
 |---|---|---|---|---|---|---|---|
+| Mode | `mode` | Mode | NORMAL / COMBINATION / OPERATION MEMORY / MULTI CHANNEL | NORMAL | | enum | plugin setting: see Modes |
+| Mode | `key_assign` | Key assign | 1+2, 1/2, 1+2+3+4, 1+2/3+4, 1/3, 1/3+4, 1+2/3, 1+2+3/4, 1/2/3/4 | 1+2 | | enum | the operation's KEY ASSIGN (byte 0) |
+| Mode | `split` | Split | 12 .. 120 | 60 | | integer | SPLIT POINT, a MIDI note (byte 16) |
+| 4-way split | `split_12`, `split_23`, `split_34` | Split 1/2 .. 3/4 | 12 .. 120 | 52, 68, 84 | | integer | the three of KEY ASSIGN 1/2/3/4 (bytes 17..19) |
 | Voice | `level` | Level | 0 .. 99 | 99 | | integer | TOTAL LEVEL (174) |
 | Voice | `octave` | Octave | -2 .. 2 | 0 | | integer | OCTAVE (314) |
 | Voice | `bend` | Bend range | 0 .. 12 | 2 | st | integer | plugin setting (not in the voice: the VZ-1 keeps it in operations) |
@@ -40,8 +45,31 @@ velocity, fixed pitch, the name) is kept whole in the state and edited in VZ Edi
 | Module 1 .. 8 | `m1_fine` .. | Fine | 0 .. 63 | 0 | | integer | DETUNE FINE, 1/64 semitone |
 | Vibrato | `vib_wave`, `vib_depth`, `vib_rate`, `vib_delay` | Wave, Depth, Rate, Delay | TRI / SAW UP / SAW DOWN / SQUARE; 0 .. 99 | | | enum / integer | VIBRATO (314..317) |
 | Tremolo | `trem_wave`, `trem_depth`, `trem_rate`, `trem_delay` | Wave, Depth, Rate, Delay | as vibrato | | | enum / integer | TREMOLO (318..321) |
+| Part 1 .. 8 | `p2_voice` .. `p8_voice` | P2 .. P8 voice | 1A-1 IPD GRAND .. 2H-8 HEARTBEAT | 1A-2 .. 1A-8 | | enum | the part's voice (part 1: the plugin's); 2..4: the operation's patches (sound data byte 0) |
+| Part 1 .. 8 | `p1_ch` .. `p8_ch` | P1 .. P8 MIDI ch | 1 .. 16 | 1 .. 8 | | integer | MULTI CHANNEL: the part's channel |
+| Part 1 .. 8 | `p1_poly` .. `p8_poly` | P1 .. P8 poly | 0 .. 16 | 2 | | integer | MULTI CHANNEL: its notes at most (0: off) |
+| Part 1 .. 8 | `p1_level` .. `p8_level` | P1 .. P8 level | 0 .. 99 | 99 | | integer | the part's level; 1..4: the operation's patches' LEVEL (sound data byte 12) |
 
-13 pages, 51 controls. The page order: Voice, Lines, Ext phase, Module 1..8, Vibrato, Tremolo.
+23 pages, 88 controls. The page order: Mode, 4-way split, Voice, Lines, Ext phase, Module 1..8, Vibrato, Tremolo,
+Part 1..8.
+
+### Modes
+As the VZ-1's (firmware/src/vz1.c `perf_setup`, `note_on`, `in_zone`, `voice_alloc`), in `vz_slot.inc` and
+`Plugin.cpp applyMode`. The parts share the 16 voices: a layered key assign plays fewer notes (1+2: 8).
+
+| Mode | Parts | Plays |
+|---|---|---|
+| NORMAL | 1 | the plugin's voice on every channel, 16 notes (as before: the firmware's samples at 44.1 kHz) |
+| COMBINATION | 4 | the operation: patches placed by Key assign and the split points, each with its level, COMBINATION PITCH and (layered) velocity split; patch 1 is the plugin's voice, so the controls and presets edit it; patches 2..4 the Part voices |
+| OPERATION MEMORY | 4 | the operation exactly as it is, patch 1 included (its own voice of the memories): an Operation Data dump from a VZ-1 or VZ Editor plays as written |
+| MULTI CHANNEL | 8 | part k on its MIDI channel, at most its poly notes, at its level; part 1 the plugin's voice |
+
+The operation is the plugin's second state, `operation` (key `urn:riban:vz-riban#operation`, 100 bytes as hex,
+docs/VZ1-DATA.md; default: the VZ-1's INIT operation). Key assign, the splits and Part 1..4's voice and level edit
+its fields; an Operation Data dump (`F0 44 03 00 7n 01 II <200 nibbles> CS F7`) replaces it. The presets set the
+voice only, so a preset changes patch 1 (part 1) and leaves the mode. Not played yet (the panel's MENU 2 of the
+operation): portamento / solo, positional crossfade, delay trigger, velocity inverse; MULTI CHANNEL's per-area
+MENU 2. The widget, the GUI and the outputs show the plugin's voice (part 1).
 
 ## Outputs (LV2 output ports → widget monitors, 15 Hz) — DONE (seen live in jalv's monitors on zynthian-v5)
 Updated 15 times a second (not every period), the levels in 3 dB steps, so a host forwards a change, and a GUI
@@ -66,8 +94,9 @@ ports can't), and the modules' live levels. Integers packed so a float carries t
 - The engine renders 16 frames per call; MIDI takes effect at the 16-frame step it falls in (0.36 ms). The FM-1
   renders 256 per call, so a voice with a shared (not MULTI) LFO steps that LFO more finely here: a small
   difference, measured in the tests; every other voice is bit for bit.
-- MIDI: notes, CC64 sustain, pitch bend (× `bend`), CC120/123 all off, CC121 reset; SysEx: a voice dump (Tone Data
-  1, any channel) replaces the voice and the controls' values.
+- MIDI: notes, CC64 sustain, pitch bend (× `bend`), CC120/123 all off, CC121 reset, per MIDI channel (a part on
+  every channel but in MULTI CHANNEL); SysEx: a voice dump (Tone Data 1, any channel) replaces the voice and the
+  controls' values, an operation dump (Operation Data 1) the operation.
 - RT-safe: no allocation or locks in `run()`; `setState()` hands the voice to `run()` through an atomic slot.
 
 ## State & presets — DONE (16 banks listed in order; a preset restores the voice, knobs and widget on zynthian-v5)
