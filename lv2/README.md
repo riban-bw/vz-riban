@@ -7,8 +7,12 @@ with a native GUI (X11, Cairo) and a [zynthian](https://zynthian.org) widget (`z
 - URI `urn:riban:vz-riban` · symbol `vz_riban` · GPL-3.0-only (as the repository)
 - Mono out, MIDI in: notes, sustain, pitch bend, channel after touch, all notes off, and VZ-1 voice dumps (SysEx), as
   [VZ Editor](https://riban-bw.github.io/vz-editor/) sends them
-- 58 controls in 15 pages (Voice, Lines, Ext phase, Module 1..8, Vibrato, Tremolo, After touch 1..2); the whole voice (envelopes, key
-  follow, velocity...) is the plugin's state, so presets and snapshots keep everything
+- 65 controls in 17 pages (Voice, Edit, Edit values, Lines, Ext phase, Module 1..8, Vibrato, Tremolo, After
+  touch 1..2); the whole
+  voice (envelopes, key follow, velocity...) is the plugin's state, so presets and snapshots keep everything
+- An editor for the rest of the voice: Edit chooses a module (or the pitch), a page (envelope, key follow, velocity,
+  more) and a step; the four Edit values knobs then set those fields. On zynthian they show the real value, range
+  and name (dynamic range controllers); other hosts get a nudge (+1 / -1) per knob
 - Presets: the 128 VZ-riban voices (`assets/banks/`), in 16 banks of 8, a style a bank
 - At 44.1 kHz the sound is the FM-1's, sample for sample; at other rates the engine runs at 44.1 kHz and is resampled
 
@@ -70,6 +74,7 @@ fork (`--dry-run`, `--no-pr`, `--latest-build`, `-h`).
 | `plugins/vz_riban/Plugin.cpp` | DSP: MIDI, state, outputs |
 | `plugins/vz_riban/vz_slots.hpp`, `vz_slot.inc` | The firmware's engine, once per instance (8 per host process) |
 | `plugins/vz_riban/vz_voice.hpp` | Controls ↔ the voice's bytes, voice dumps |
+| `plugins/vz_riban/vz_edit.hpp` | The Edit pages: what each Edit knob sets (the firmware's MENU 1 fields) |
 | `plugins/vz_riban/Resampler.hpp` | 44.1 kHz → the host's rate |
 | `plugins/vz_riban/UI.cpp`, `VZView.hpp` | Native GUI |
 | `zyngui/` | zynthian widget, help page, `zyngui:widget` declaration, port extras |

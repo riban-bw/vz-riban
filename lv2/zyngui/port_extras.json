@@ -23,5 +23,29 @@
   ],
   "group:m8": [
     "a <http://lv2plug.in/ns/ext/parameters#OscillatorControls>"
+  ],
+  "edit_1": [
+    "lv2:portProperty <http://lv2plug.in/ns/ext/port-props#trigger>"
+  ],
+  "edit_1_set": [
+    "lv2:portProperty <http://lv2plug.in/ns/ext/port-props#trigger>"
+  ],
+  "edit_2": [
+    "lv2:portProperty <http://lv2plug.in/ns/ext/port-props#trigger>"
+  ],
+  "edit_2_set": [
+    "lv2:portProperty <http://lv2plug.in/ns/ext/port-props#trigger>"
+  ],
+  "edit_3": [
+    "lv2:portProperty <http://lv2plug.in/ns/ext/port-props#trigger>"
+  ],
+  "edit_3_set": [
+    "lv2:portProperty <http://lv2plug.in/ns/ext/port-props#trigger>"
+  ],
+  "edit_4": [
+    "lv2:portProperty <http://lv2plug.in/ns/ext/port-props#trigger>"
+  ],
+  "edit_4_set": [
+    "lv2:portProperty <http://lv2plug.in/ns/ext/port-props#trigger>"
   ]
 }

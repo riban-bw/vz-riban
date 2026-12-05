@@ -25,6 +25,10 @@ int main(int argc, char** argv)
     v.fValues[kParamLineA] = 1; v.fValues[kParamLineC] = 2; v.fValues[kParamExtAb] = 1;
     v.fValues[kParamM2Level] = 80; v.fValues[kParamM2Wave] = 3; v.fValues[kParamM3Coarse] = -12; v.fValues[kParamM3Fine] = 20;
     v.fValues[kParamVibDepth] = 30; v.fValues[kParamVibRate] = 60;
+    v.fValues[kParamEditTarget] = 1; v.fValues[kParamEditStep] = 3;   // M2 ENVELOPE step 3, as the DSP shows it
+    const float edit[4][3] = {{45, 0, 99}, {72, 0, 99}, {1, 0, 1}, {5, 1, 8}};
+    for (uint32_t k = 0; k < 4; ++k)
+        for (uint32_t j = 0; j < 3; ++j) v.fValues[kParamEdit1Val + 3 * k + j] = edit[k][j];
     cairo_surface_t* s = cairo_image_surface_create(CAIRO_FORMAT_ARGB32, w, h);
     cairo_t* cr = cairo_create(s);
     v.draw(cr, w, h);
