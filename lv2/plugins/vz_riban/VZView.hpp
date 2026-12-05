@@ -3,7 +3,11 @@
  * draw it to a PNG (tests/gui_shot.cpp). UI.cpp adds the host and the mouse.
  *
  * On top, the voice as it sounds (from the plugin's outputs, as the zynthian widget): its name, the notes sounding,
- * the 4 lines of 2 modules, each module lit by its envelope, dashed when off, EXT PHASE as an arrow between lines.
+ * the 4 lines of 2 modules, each module with a level bar (its envelope now, the loudest note's), orange when the
+ * module is heard, blue when it only shapes another (a modulator: the first of a PHASE or RING line, or both of a
+ * line that EXT PHASE sends on), dashed when off; EXT PHASE as an arrow between lines.
+ * Drawn in two layers: drawStatic (everything but the bars and the notes: redrawn only when a control, the layout,
+ * the name or the size changes; the UI keeps it in a surface) and drawDynamic (the bars and the notes, ~15 Hz).
  * Below, every control by page: Voice, Lines, Ext phase, Vibrato, Tremolo, then Module 1 .. 8.
  * Drawn in a 960 x 560 frame, scaled to the window.
  *
@@ -39,6 +43,13 @@ struct VZView
     // the whole view, in a window w x h
     void draw(cairo_t* const cr, const double w, const double h)
     {
+        drawStatic(cr, w, h);
+        drawDynamic(cr, w, h);
+    }
+
+    // everything that changes only with a control, the layout, the name or the size
+    void drawStatic(cairo_t* const cr, const double w, const double h)
+    {
         fWinW = w;
         fWinH = h;
         cairo_set_source_rgb(cr, 0.07, 0.08, 0.10);
@@ -52,6 +63,59 @@ struct VZView
         for (uint32_t i = 0; i < kInputs; ++i)
             drawControl(cr, i);
         cairo_restore(cr);
+    }
+
+    // the outputs that move as notes play: the modules' level bars and the notes sounding (on top of drawStatic)
+    void drawDynamic(cairo_t* const cr, const double w, const double h)
+    {
+        fWinW = w;
+        fWinH = h;
+        cairo_save(cr);
+        cairo_translate(cr, offX(), offY());
+        cairo_scale(cr, scale(), scale());
+        const int notes = static_cast<int>(fValues[kParamNotes]);
+        if (notes > 0)
+        {
+            char s[24];
+            std::snprintf(s, sizeof s, "%d note%s", notes, notes == 1 ? "" : "s");
+            cairo_set_source_rgb(cr, 0.55, 0.58, 0.62);
+            text(cr, s, kW - 14, 46, 14, 1);
+        }
+        const uint32_t lay = static_cast<uint32_t>(fValues[kParamLayout]);
+        for (uint32_t m = 0; m < 8; ++m)
+        {
+            if (!((lay >> (11 + m)) & 1))
+                continue;
+            const double frac = levelFrac(fValues[kParamM1Env + m]);
+            if (frac <= 0.0)
+                continue;
+            const Rect t = barTrack(m);
+            const double bh = t.h * frac;
+            if (heard(lay, m))
+                cairo_set_source_rgb(cr, 0.98, 0.62, 0.2);
+            else
+                cairo_set_source_rgb(cr, 0.25, 0.68, 0.95);
+            cairo_rectangle(cr, t.x, t.y + t.h - bh, t.w, bh);
+            cairo_fill(cr);
+        }
+        cairo_restore(cr);
+    }
+
+    // a level output (linear 0..1) as a bar's height 0..1: in dB, -48 dB and below empty
+    static double levelFrac(const double env)
+    {
+        return env <= 0.0 ? 0.0 : std::fmax(0.0, 1.0 + 20.0 * std::log10(std::fmin(1.0, env)) / 48.0);
+    }
+
+    // module m is heard (else it only modulates): its line is not sent on by EXT PHASE, and it is the line's second
+    // module or the line mixes the two
+    static bool heard(const uint32_t lay, const uint32_t m)
+    {
+        const uint32_t l = m / 2;
+        if (l < 3 && ((lay >> (8 + l)) & 1))
+            return false;
+        const uint32_t mode = (lay >> (2 * l)) & 3;
+        return (m & 1) || mode == 0;
     }
 
     float fValues[kParamCount];
@@ -167,6 +231,18 @@ struct VZView
     }
 
     // ---- the voice diagram, from the outputs
+    static constexpr double kColW = (kW - 20) / 4, kBoxW = 64, kBoxH = 86, kY0 = 78;
+    static double boxX(const uint32_t m)
+    {
+        const double symW = kColW - 2 * kBoxW - 46;
+        return 10 + (m / 2) * kColW + 4 + (m & 1) * (kBoxW + symW);
+    }
+    // the area of module m's box its level bar fills, from the bottom
+    static Rect barTrack(const uint32_t m)
+    {
+        return {boxX(m) + 10, kY0 + 28, kBoxW - 20, kBoxH - 36};
+    }
+
     void drawDiagram(cairo_t* cr)
     {
         char name[13];
@@ -184,18 +260,22 @@ struct VZView
         text(cr, name, 14, 40, 30, -1, true);
         cairo_set_source_rgb(cr, 0.55, 0.58, 0.62);
         text(cr, "VZ-riban", kW - 14, 26, 14, 1, true);
-        const int notes = static_cast<int>(fValues[kParamNotes]);
-        if (notes > 0)
-        {
-            char s[24];
-            std::snprintf(s, sizeof s, "%d note%s", notes, notes == 1 ? "" : "s");
-            text(cr, s, kW - 14, 46, 14, 1);
-        }
+        // the legend of the level bars
+        cairo_set_source_rgb(cr, 0.98, 0.62, 0.2);
+        cairo_rectangle(cr, 470, 30, 10, 10);
+        cairo_fill(cr);
+        cairo_set_source_rgb(cr, 0.25, 0.68, 0.95);
+        cairo_rectangle(cr, 560, 30, 10, 10);
+        cairo_fill(cr);
+        cairo_set_source_rgb(cr, 0.75, 0.77, 0.80);
+        text(cr, "Module levels:", 462, 40, 12, 1);
+        text(cr, "heard", 485, 40, 12, -1);
+        text(cr, "modulating", 575, 40, 12, -1);
 
         static const char* const modes[] = {"MIX", "PHASE", "RING"};
         static const char* const syms[] = {"+", ">", "\xc3\x97"};
         const uint32_t lay = static_cast<uint32_t>(fValues[kParamLayout]);
-        const double colW = (kW - 20) / 4, boxW = 64, boxH = 86, y0 = 78;
+        const double colW = kColW, boxW = kBoxW, boxH = kBoxH, y0 = kY0;
         for (uint32_t l = 0; l < 4; ++l)
         {
             const double x = 10 + l * colW;
@@ -212,16 +292,21 @@ struct VZView
                 const double bx = x + 4 + k * (boxW + symW);
                 const bool on = (lay >> (11 + m)) & 1;
                 roundRect(cr, bx, y0, boxW, boxH, 5);
+                char s[8];
+                std::snprintf(s, sizeof s, "M%u", m + 1);
                 if (on)
                 {
-                    const double env = fValues[kParamM1Env + m];
-                    const double t = env <= 0 ? 0 : std::fmax(0.0, 1.0 + 20 * std::log10(std::fmin(1.0, env)) / 48.0);
-                    cairo_set_source_rgb(cr, 0.23 + t * (0.95 - 0.23), 0.26 + t * (0.15 - 0.26), 0.30 + t * (0.10 - 0.30));
+                    cairo_set_source_rgb(cr, 0.16, 0.18, 0.21);
                     cairo_fill_preserve(cr);
                     cairo_set_source_rgb(cr, 0.85, 0.85, 0.85);
                     cairo_set_line_width(cr, 1.2);
                     cairo_stroke(cr);
+                    const Rect t = barTrack(m);       // the bar's track (drawDynamic fills it)
+                    cairo_set_source_rgb(cr, 0.10, 0.11, 0.13);
+                    cairo_rectangle(cr, t.x, t.y, t.w, t.h);
+                    cairo_fill(cr);
                     cairo_set_source_rgb(cr, 1, 1, 1);
+                    text(cr, s, bx + boxW / 2, y0 + 20, 15, 0, true);
                 }
                 else
                 {
@@ -231,10 +316,8 @@ struct VZView
                     cairo_set_line_width(cr, 1.2);
                     cairo_stroke(cr);
                     cairo_set_dash(cr, nullptr, 0, 0);
+                    text(cr, s, bx + boxW / 2, y0 + boxH / 2 + 6, 17, 0, true);
                 }
-                char s[8];
-                std::snprintf(s, sizeof s, "M%u", m + 1);
-                text(cr, s, bx + boxW / 2, y0 + boxH / 2 + 6, 17, 0, true);
             }
             cairo_set_source_rgb(cr, 0.95, 0.95, 0.95);
             text(cr, syms[mode], x + 4 + boxW + symW / 2, y0 + boxH / 2 + 9, 26, 0, true);

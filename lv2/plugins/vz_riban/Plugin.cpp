@@ -5,6 +5,11 @@
  *   (vz_voice.hpp); a voice dump (SysEx Tone Data 1, as VZ Editor sends it) replaces it whole.
  * - The engine runs at 44.1 kHz as on the FM-1, in blocks of VZ_BLOCK frames; Resampler.hpp converts to the host's
  *   rate. MIDI events take effect at the block they fall in.
+ * - The outputs (notes, the modules' envelope levels) are what the widget and the GUI draw, not audio: they are
+ *   updated kMeterHz times a second, the levels in kMeterStepDb steps, so a host forwards a change (and a GUI
+ *   redraws) a few times a second, not at every period with every wobble of a tremolo.
+ * - Idle (no note sounding, the resampler's window silent, no MIDI): the engine still runs (its shared LFOs keep
+ *   their phase, as the FM-1's do) but the resampler's filter is skipped: the output is zeros.
  * - Threads: run() (and DPF's setParameterValue before it) on the audio thread own the voice. setState() comes
  *   from the host's thread: it leaves the voice in fPending for run() to take; getState() reads the copy run()
  *   publishes (fShown, under a sequence count). No locks, no allocation in run().
@@ -22,11 +27,15 @@
 #include "vz_bank_init.h"   // firmware/gen: VZ_BANK_INIT_VOICE[0] is the INIT voice (the controls' defaults)
 
 #include <atomic>
+#include <cmath>
 #include <cstring>
 
 START_NAMESPACE_DISTRHO
 
 static constexpr double kEngineRate = 44100.0;
+static constexpr double kMeterHz = 15.0;        // the outputs' update rate
+static constexpr int kMeterStepDb = 3;          // the levels' step
+static constexpr int kMeterSteps = 16;          // steps down to -48 dB: lower is 0
 
 class VZRibanPlugin : public Plugin
 {
@@ -41,6 +50,8 @@ public:
         fSlot = vzSlotClaim();
         fEngine = fSlot >= 0 ? kVZSlotApi[fSlot] : nullptr;
         loadVoice();
+        for (int k = 0; k <= kMeterSteps; ++k)
+            fMeterLevel[k] = std::pow(10.0f, -static_cast<float>(k * kMeterStepDb) / 20.0f);
         sampleRateChanged(getSampleRate());
     }
 
@@ -185,12 +196,15 @@ protected:
     void sampleRateChanged(const double sampleRate) override
     {
         fResampler.setRates(kEngineRate, sampleRate);
+        fMeterPeriod = static_cast<uint32_t>(sampleRate / kMeterHz);
     }
 
     void activate() override
     {
         fResampler.reset();
         fBlockPos = VZ_BLOCK;
+        fZeroRun = 0;
+        fMeterCount = fMeterPeriod;   // the first run publishes the outputs
         if (fEngine != nullptr)
             fEngine->allOff();
         fActive = true;
@@ -220,28 +234,59 @@ protected:
                 fEngine->render(fBlock);
                 fBlockPos = 0;
             }
-            return fBlock[fBlockPos++];
+            const float x = fBlock[fBlockPos++];
+            fZeroRun = x == 0.0f ? fZeroRun + 1 : 0;
+            return x;
         };
 
-        uint32_t ev = 0;
-        for (uint32_t i = 0; i < frames; ++i)
+        if (midiEventCount == 0 && fZeroRun >= Resampler::kWindow && fEngine->active() == 0)
         {
-            while (ev < midiEventCount && midiEvents[ev].frame <= i)
-                midi(midiEvents[ev++]);
-            out[i] = fResampler.next(engineSample);
+            // idle: the engine runs on (its LFOs), the filter's window holds only zeros, so the output is zeros
+            fResampler.skip(frames, engineSample);
+            std::memset(out, 0, sizeof(float) * frames);
         }
-        while (ev < midiEventCount)
-            midi(midiEvents[ev++]);
+        else
+        {
+            uint32_t ev = 0;
+            for (uint32_t i = 0; i < frames; ++i)
+            {
+                while (ev < midiEventCount && midiEvents[ev].frame <= i)
+                    midi(midiEvents[ev++]);
+                out[i] = fResampler.next(engineSample);
+            }
+            while (ev < midiEventCount)
+                midi(midiEvents[ev++]);
+        }
 
-        // outputs: what the widget and the GUI draw
-        float lvl[8];
-        fEngine->levels(lvl);
-        for (uint32_t m = 0; m < 8; ++m)
-            fValues[kParamM1Env + m] = lvl[m];
-        fValues[kParamNotes] = static_cast<float>(fEngine->active());
+        // outputs: what the widget and the GUI draw, kMeterHz times a second
+        fMeterCount += frames;
+        if (fMeterCount >= fMeterPeriod)
+        {
+            fMeterCount = 0;
+            publishMeters();
+        }
     }
 
 private:
+    // the outputs: notes sounding, and each module's envelope level in kMeterStepDb steps (exact powers, so a level
+    // that moves within a step does not change the port)
+    void publishMeters()
+    {
+        float lvl[8];
+        fEngine->levels(lvl);
+        for (uint32_t m = 0; m < 8; ++m)
+        {
+            float q = 0.0f;
+            if (lvl[m] > 0.0f)
+            {
+                const int k = static_cast<int>(std::lround(-20.0f * std::log10(lvl[m]) / kMeterStepDb));
+                q = k <= 0 ? 1.0f : k > kMeterSteps ? 0.0f : fMeterLevel[k];
+            }
+            fValues[kParamM1Env + m] = q;
+        }
+        fValues[kParamNotes] = static_cast<float>(fEngine->active());
+    }
+
     void midi(const MidiEvent& e)
     {
         const uint8_t* const d = e.size > MidiEvent::kDataSize ? e.dataExt : e.data;
@@ -347,6 +392,9 @@ private:
     uint32_t fBlockPos = VZ_BLOCK;
     Resampler fResampler;
     float fBendNorm = 0.0f;
+    uint32_t fZeroRun = 0;                // engine samples in a row that were 0
+    uint32_t fMeterPeriod = 3200, fMeterCount = 0;
+    float fMeterLevel[kMeterSteps + 1];
 
     DISTRHO_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(VZRibanPlugin)
 };

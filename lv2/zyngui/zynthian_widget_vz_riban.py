@@ -8,12 +8,17 @@
 # The voice as it sounds, from the plugin's outputs (SPEC.md "Outputs"), so it follows presets, the controls and
 # a SysEx voice dump alike:
 #
-#   IPD GRAND                                          3 notes
+#   IPD GRAND             Module levels: ■ heard ■ modulating          3 notes
 #   A  PHASE       B  MIX         C  RING        D  MIX
 #   [M1] > [M2] →  [M3] + [M4]    [M5] × [M6]    [M7] + [M8]
 #
-# Each module's box is lit by its envelope now (the loudest note's), and drawn dim when the module is off. An arrow
-# between two lines: EXT PHASE, the first line's output modulates the next one's.
+# Each module's box has a level bar: its envelope now (the loudest note's), in dB. Orange: the module is heard.
+# Blue: it only shapes another module's sound (a modulator: the first of a PHASE or RING line, or both modules of a
+# line that EXT PHASE sends on to the next). A dashed box: the module is off. An arrow between two lines: EXT PHASE.
+#
+# Light on the UI: the canvas items are made once; a bar's rectangle moves only when its height in pixels changes
+# (the plugin updates its levels ~15 times a second, in 3 dB steps), and nothing is touched while no note sounds
+# and every bar is already empty.
 #
 # Copyright (C) 2026 riban
 # License: GPL-3.0-only
@@ -26,8 +31,9 @@ from zyngui import zynthian_gui_config
 from zyngui import zynthian_widget_base
 
 MODES = (("MIX", "+"), ("PHASE", ">"), ("RING", "×"))
-STEPS = 24          # brightness steps of a lit module (fill colours are made once)
-FLOOR_DB = -48.0    # an envelope this low (or lower) draws as unlit
+FLOOR_DB = -48.0    # an envelope this low (or lower) draws as an empty bar
+HEARD = "#f99e33"   # a heard module's bar (as the native GUI)
+MODULATING = "#40adf2"  # a modulator's bar
 
 
 def name_from(monitors):
@@ -41,12 +47,25 @@ def name_from(monitors):
     return "".join(chars).strip()
 
 
-def env_step(env):
-    """An envelope (linear 0..1) as a brightness step 0..STEPS, in dB so quiet modules still show."""
-    if not env or env <= 0.0:
-        return 0
+def level_frac(env):
+    """An envelope (linear 0..1) as a bar height 0..1, in dB so quiet modules still show."""
+    try:
+        env = float(env)
+    except (TypeError, ValueError):
+        return 0.0
+    if env <= 0.0:
+        return 0.0
     db = 20.0 * math.log10(min(1.0, env))
-    return max(0, min(STEPS, int(round(STEPS * (1.0 - db / FLOOR_DB)))))
+    return max(0.0, min(1.0, 1.0 - db / FLOOR_DB))
+
+
+def heard(layout, m):
+    """Module m (0..7) is heard, else it only modulates: its line is not sent on by EXT PHASE, and it is the line's
+    second module or the line mixes the two."""
+    line = m // 2
+    if line < 3 and layout >> (8 + line) & 1:
+        return False
+    return bool(m & 1) or (layout >> (2 * line) & 3) == 0
 
 
 class zynthian_widget_vz_riban(zynthian_widget_base.zynthian_widget_base):
@@ -61,43 +80,39 @@ class zynthian_widget_vz_riban(zynthian_widget_base.zynthian_widget_base):
         cv = self.widget_canvas
         tx = zynthian_gui_config.color_panel_tx
 
-        # the lit colours: the panel colour to color_on, in STEPS steps
-        self.fills = [self.blend(zynthian_gui_config.color_panel_bg, zynthian_gui_config.color_on, i / STEPS)
-                      for i in range(STEPS + 1)]
+        self.on_fill = zynthian_gui_config.color_panel_bg
         self.off_fill = zynthian_gui_config.color_bg
         self.off_tx = zynthian_gui_config.color_off
+        self.track_fill = zynthian_gui_config.color_bg
 
         # all canvas items, once
         self.name = cv.create_text(0, 0, anchor=tkinter.W, text="", fill=tx)
         self.notes = cv.create_text(0, 0, anchor=tkinter.E, text="", fill=zynthian_gui_config.color_tx_off)
+        self.legend = [cv.create_text(0, 0, anchor=tkinter.E, text="Level:", fill=tx),
+                       cv.create_rectangle(0, 0, 0, 0, fill=HEARD, width=0),
+                       cv.create_text(0, 0, anchor=tkinter.W, text="heard", fill=tx),
+                       cv.create_rectangle(0, 0, 0, 0, fill=MODULATING, width=0),
+                       cv.create_text(0, 0, anchor=tkinter.W, text="modulating", fill=tx)]
         self.line_label = []
         self.mode_sym = []
         self.box = []
         self.box_tx = []
+        self.track = []
+        self.bar = []
         self.ext = []
         for l in range(4):
             self.line_label.append(cv.create_text(0, 0, anchor=tkinter.W, text="", fill=tx))
             self.mode_sym.append(cv.create_text(0, 0, anchor=tkinter.CENTER, text="", fill=tx))
             for m in (2 * l, 2 * l + 1):
-                self.box.append(cv.create_rectangle(0, 0, 0, 0, fill=self.fills[0], outline=tx, width=1))
+                self.box.append(cv.create_rectangle(0, 0, 0, 0, fill=self.on_fill, outline=tx, width=1))
                 self.box_tx.append(cv.create_text(0, 0, anchor=tkinter.CENTER, text=f"M{m + 1}", fill=tx))
+                self.track.append(cv.create_rectangle(0, 0, 0, 0, fill=self.track_fill, width=0))
+                self.bar.append(cv.create_rectangle(0, 0, 0, 0, fill=HEARD, width=0, state=tkinter.HIDDEN))
             if l < 3:
                 self.ext.append(cv.create_line(0, 0, 0, 0, fill=zynthian_gui_config.color_hl, width=2,
                                                arrow=tkinter.LAST, state=tkinter.HIDDEN))
+        self.track_box = [(0, 0, 0, 0)] * 8     # each bar's track: x0, y0, x1, y1
         self.last = {}
-
-    @staticmethod
-    def blend(c0, c1, t):
-        def rgb(c):
-            c = c.lstrip("#")
-            if len(c) == 3:
-                c = "".join(ch * 2 for ch in c)
-            return [int(c[i:i + 2], 16) for i in (0, 2, 4)]
-        try:
-            a, b = rgb(c0), rgb(c1)
-        except ValueError:
-            return c1 if t > 0.5 else c0
-        return "#%02x%02x%02x" % tuple(int(a[i] + (b[i] - a[i]) * t) for i in range(3))
 
     def on_size(self, event):
         if not super().on_size(event):
@@ -116,12 +131,23 @@ class zynthian_widget_vz_riban(zynthian_widget_base.zynthian_widget_base):
         ff = zynthian_gui_config.font_family
         font_name = (ff, max(9, int(min(top_h * 0.5, w * 0.035))))
         font_label = (ff, max(7, int(min(label_h * 0.55, col_w * 0.075))))
-        font_box = (ff, max(7, int(min(box_w * 0.26, (y1 - y0) * 0.35))))
+        font_box = (ff, max(7, int(min(box_w * 0.22, (y1 - y0) * 0.17))))
         font_sym = (ff, max(8, int(min(sym_w * 0.55, (y1 - y0) * 0.45))))
         cv.coords(self.name, pad, top_h / 2)
         cv.itemconfigure(self.name, font=font_name)
         cv.coords(self.notes, w - pad, top_h / 2)
         cv.itemconfigure(self.notes, font=font_label)
+        # the legend, in the middle of the top row
+        font_legend = (ff, max(7, int(font_label[1] * 0.8)))
+        sq = max(6, int(font_legend[1] * 0.9))
+        lx, ly = w * 0.52, top_h / 2
+        cv.coords(self.legend[0], lx - pad / 2, ly)
+        cv.coords(self.legend[1], lx, ly - sq / 2, lx + sq, ly + sq / 2)
+        cv.coords(self.legend[2], lx + sq + pad / 2, ly)
+        cv.coords(self.legend[3], lx + w * 0.1, ly - sq / 2, lx + w * 0.1 + sq, ly + sq / 2)
+        cv.coords(self.legend[4], lx + w * 0.1 + sq + pad / 2, ly)
+        for i in (0, 2, 4):
+            cv.itemconfigure(self.legend[i], font=font_legend)
         for l in range(4):
             x = pad + l * col_w
             cv.coords(self.line_label[l], x, y_label)
@@ -129,8 +155,13 @@ class zynthian_widget_vz_riban(zynthian_widget_base.zynthian_widget_base):
             for k, m in enumerate((2 * l, 2 * l + 1)):
                 bx = x + k * (box_w + sym_w)
                 cv.coords(self.box[m], bx, y0, bx + box_w, y1)
-                cv.coords(self.box_tx[m], bx + box_w / 2, (y0 + y1) / 2)
+                # the label at the top of the box, the bar's track below it
+                ty = y0 + (y1 - y0) * 0.36
+                cv.coords(self.box_tx[m], bx + box_w / 2, (y0 + ty) / 2 + 1)
                 cv.itemconfigure(self.box_tx[m], font=font_box)
+                inset = max(2, int(box_w * 0.15))
+                self.track_box[m] = (bx + inset, ty, bx + box_w - inset, y1 - max(2, int(pad / 2)))
+                cv.coords(self.track[m], *self.track_box[m])
             cv.coords(self.mode_sym[l], x + box_w + sym_w / 2, (y0 + y1) / 2)
             cv.itemconfigure(self.mode_sym[l], font=font_sym)
             if l < 3:
@@ -162,18 +193,39 @@ class zynthian_widget_vz_riban(zynthian_widget_base.zynthian_widget_base):
                 cv.itemconfigure(self.mode_sym[l], text=MODES[mode][1])
                 if l < 3:
                     cv.itemconfigure(self.ext[l], state=tkinter.NORMAL if layout >> (8 + l) & 1 else tkinter.HIDDEN)
-            for m in range(8):
-                self.last.pop(f"m{m}", None)    # on/off may have changed: redraw the boxes
+            self.last.pop("bars_empty", None)
+            for m in range(8):                  # on/off and heard/modulating may have changed
+                on = bool(layout >> (11 + m) & 1)
+                if on:
+                    cv.itemconfigure(self.box[m], fill=self.on_fill, outline=zynthian_gui_config.color_panel_tx,
+                                     dash=())
+                    cv.itemconfigure(self.box_tx[m], fill=zynthian_gui_config.color_panel_tx)
+                    cv.itemconfigure(self.track[m], state=tkinter.NORMAL)
+                    cv.itemconfigure(self.bar[m], fill=HEARD if heard(layout, m) else MODULATING)
+                else:
+                    cv.itemconfigure(self.box[m], fill=self.off_fill, outline=self.off_tx, dash=(2, 2))
+                    cv.itemconfigure(self.box_tx[m], fill=self.off_tx)
+                    cv.itemconfigure(self.track[m], state=tkinter.HIDDEN)
+                self.last.pop(f"bar{m}", None)  # redraw the bar
 
+        # the level bars: a rectangle moves only when its height in pixels changes
+        if not notes and self.last.get("bars_empty"):
+            return
+        empty = True
         for m in range(8):
-            on = bool(layout >> (11 + m) & 1)
-            step = env_step(mon.get(f"m{m + 1}_env", 0.0)) if on else -1
-            if self.last.get(f"m{m}") == step:
+            h = 0
+            if layout >> (11 + m) & 1:
+                x0, ty, x1, by = self.track_box[m]
+                h = int(round((by - ty) * level_frac(mon.get(f"m{m + 1}_env", 0.0))))
+            if h:
+                empty = False
+            if self.last.get(f"bar{m}") == h:
                 continue
-            self.last[f"m{m}"] = step
-            if on:
-                cv.itemconfigure(self.box[m], fill=self.fills[step], outline=zynthian_gui_config.color_panel_tx, dash=())
-                cv.itemconfigure(self.box_tx[m], fill=zynthian_gui_config.color_panel_tx)
+            self.last[f"bar{m}"] = h
+            if h:
+                x0, ty, x1, by = self.track_box[m]
+                cv.coords(self.bar[m], x0, by - h, x1, by)
+                cv.itemconfigure(self.bar[m], state=tkinter.NORMAL)
             else:
-                cv.itemconfigure(self.box[m], fill=self.off_fill, outline=self.off_tx, dash=(2, 2))
-                cv.itemconfigure(self.box_tx[m], fill=self.off_tx)
+                cv.itemconfigure(self.bar[m], state=tkinter.HIDDEN)
+        self.last["bars_empty"] = empty

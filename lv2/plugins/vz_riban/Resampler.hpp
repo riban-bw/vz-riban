@@ -22,6 +22,7 @@ class Resampler
 public:
     static constexpr int kTaps = 16;      // each side
     static constexpr int kPhases = 256;
+    static constexpr uint32_t kWindow = 2 * kTaps;   // the inputs an output depends on
 
     void setRates(const double inRate, const double outRate)
     {
@@ -78,6 +79,29 @@ public:
             y += h[j] * (c0[j] + t * (c1[j] - c0[j]));
         fPhase += fStep;
         return y;
+    }
+
+    // `frames` outputs skipped: the inputs they would take are taken (and kept in the window) but not filtered.
+    // For silence: the caller writes the zeros
+    template <class Source> void skip(const uint32_t frames, Source& input)
+    {
+        if (fBypass)
+        {
+            for (uint32_t i = 0; i < frames; ++i)
+                input();
+            return;
+        }
+        for (uint32_t i = 0; i < frames; ++i)
+        {
+            while (fPhase >= 1.0)
+            {
+                const float x = input();
+                fHist[fPos] = fHist[fPos + 2 * kTaps] = x;
+                fPos = (fPos + 1) % (2 * kTaps);
+                fPhase -= 1.0;
+            }
+            fPhase += fStep;
+        }
     }
 
 private:

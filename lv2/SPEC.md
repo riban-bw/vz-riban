@@ -43,14 +43,15 @@ velocity, fixed pitch, the name) is kept whole in the state and edited in VZ Edi
 
 13 pages, 51 controls. The page order: Voice, Lines, Ext phase, Module 1..8, Vibrato, Tremolo.
 
-## Outputs (LV2 output ports → widget monitors, ~30 Hz) — DONE (seen live in jalv's monitors on zynthian-v5)
-What the widget and the native GUI draw: the voice as it sounds (so they follow a SysEx dump too, which the input
+## Outputs (LV2 output ports → widget monitors, 15 Hz) — DONE (seen live in jalv's monitors on zynthian-v5)
+Updated 15 times a second (not every period), the levels in 3 dB steps, so a host forwards a change, and a GUI
+redraws, only a few times a second. What the widget and the native GUI draw: the voice as it sounds (so they follow a SysEx dump too, which the input
 ports can't), and the modules' live levels. Integers packed so a float carries them exactly (< 2^24).
 
 | Symbol | Range | What |
 |---|---|---|
 | `notes` | 0 .. 16 | notes sounding |
-| `m1_env` .. `m8_env` | 0 .. 1 | each module's envelope level now, the loudest of the notes sounding (linear) |
+| `m1_env` .. `m8_env` | 0 .. 1 | each module's envelope level now, the loudest of the notes sounding (linear, in 3 dB steps: 10^(-3k/20), k 0..16; below -48 dB 0) |
 | `layout` | 0 .. 524287 | bits 0-7: line A..D modes (2 bits each: 0 MIX, 1 PHASE, 2 RING); 8-10: EXT A→B, B→C, C→D; 11-18: module 1..8 on |
 | `name_1` .. `name_4` | 0 .. 2097151 | the voice name, 3 characters each (7 bits a character, the first in the top bits) |
 
@@ -78,13 +79,19 @@ ports can't), and the modules' live levels. Integers packed so a float carries t
   state and the 50 voice controls' values (not `bend`: it is the player's).
 
 ## Zynthian widget — DONE (tested on zynthian-v5, 2026-12-02)
-Half height. The voice name on top; the 4 lines as rows: line letter, its two modules as boxes (lit by their
-`mN_env`, dim when the module is off), the mode between them (+ MIX, > PHASE, × RING) and an arrow down to the
-next line when EXT PHASE joins them. Notes sounding in a corner. Everything from the outputs.
+Half height. The voice name on top, a legend, the notes sounding in a corner; the 4 lines: line letter and mode,
+its two modules as boxes, the mode between them (+ MIX, > PHASE, × RING) and an arrow to the next line when EXT
+PHASE joins them. In each module's box a level bar (`mN_env` in dB, -48 dB empty): orange when the module is
+heard, blue when it only modulates (the first of a PHASE or RING line, or both of a line EXT PHASE sends on);
+a dashed box when the module is off. Everything from the outputs. A bar's rectangle moves only when its height
+in pixels changes; nothing is touched while no note sounds and the bars are empty.
 
 ## Native GUI (X11, Cairo) — AGREED (built; drawn offline by tests/gui_shot.cpp, not yet in a host)
 The same diagram as the widget, with all 51 controls below it as knobs and selectors, by page (Voice, Lines, Ext
-phase, Module 1..8, Vibrato, Tremolo).
+phase, Module 1..8, Vibrato, Tremolo). Light on the host: everything but the level bars and the notes is drawn
+once into a surface (on the X server) and redrawn only when a control, the layout, the name or the size changes;
+the bars are drawn on top at most 15 times a second, only when one changed; nothing is drawn while the window is
+not on screen (zynthian keeps jalv.gtk3's window hidden until asked; it is checked twice a second).
 
 ## Help page — DONE (tested on zynthian-v5)
 `zyngui/zynthian_widget_vz_riban.html`: what the widget shows, the pages of controls, editing the rest of a voice

@@ -4,7 +4,7 @@
 NAME = vz_riban
 
 FILES_DSP = Plugin.cpp
-FILES_UI = UI.cpp
+FILES_UI = UI.cpp X11Visible.cpp
 
 # Native GUI with the Cairo backend (X11UI)
 UI_TYPE = cairo
