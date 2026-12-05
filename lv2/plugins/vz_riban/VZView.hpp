@@ -18,6 +18,7 @@
 #pragma once
 
 #include "ParamDefs.hpp"
+#include "vz_edit.hpp"
 
 #include <cairo.h>
 #include <cmath>
@@ -26,7 +27,7 @@
 
 START_NAMESPACE_DISTRHO
 
-static constexpr double kW = 960.0, kH = 560.0;   // the design frame
+static constexpr double kW = 960.0, kH = 680.0;   // the design frame
 static constexpr uint32_t kInputs = kParamNotes;  // the controls; the outputs follow
 
 struct Rect { double x, y, w, h; bool has(double px, double py) const { return px >= x && px < x + w && py >= y && py < y + h; } };
@@ -61,7 +62,8 @@ struct VZView
         for (uint32_t g = 0; g < kGroupCount; ++g)
             drawPanel(cr, g);
         for (uint32_t i = 0; i < kInputs; ++i)
-            drawControl(cr, i);
+            if (kParams[i].group >= 0)   // (edit_N_set: the host's, not drawn)
+                drawControl(cr, i);
         cairo_restore(cr);
     }
 
@@ -135,7 +137,7 @@ struct VZView
     double toY(const double y) const { return (y - offY()) / scale(); }
 
     // ---- layout: the diagram (y 0..170), the first row of panels (Voice, Lines, Ext, Vibrato, Tremolo), then the
-    // modules, 4 a row
+    // modules, 4 a row, then the other panels (Edit, Edit values), wider cells for their selectors
     void layout()
     {
         const double pad = 10, cell = 44, panelH = 112;
@@ -150,6 +152,18 @@ struct VZView
         const double modW = (kW - 2 * pad - 3 * 8) / 4;
         for (uint32_t m = 0; m < 8; ++m)
             fPanel[kGroupM1 + m] = {pad + (m % 4) * (modW + 8), y + panelH + 8 + (m / 4) * (panelH + 8), modW, panelH};
+        x = pad;
+        for (uint32_t g = 0; g < kGroupCount; ++g)
+        {
+            bool placed = g >= kGroupM1 && g <= kGroupM8;
+            for (uint32_t r : row1)
+                placed = placed || r == g;
+            if (placed)
+                continue;
+            const double w = countIn(g) * 66 + 12;
+            fPanel[g] = {x, y + 3 * (panelH + 8), w, panelH};
+            x += w + 8;
+        }
         for (uint32_t g = 0; g < kGroupCount; ++g)
         {
             const uint32_t n = countIn(g);
@@ -172,11 +186,36 @@ struct VZView
     int controlAt(const double x, const double y) const
     {
         for (uint32_t i = 0; i < kInputs; ++i)
-            if (fCtl[i].has(x, y))
+            if (kParams[i].group >= 0 && fCtl[i].has(x, y))
                 return static_cast<int>(i);
         return -1;
     }
 
+public:
+    // ---- the Edit knobs: what each sets now is in its outputs (edit_N_val / _min / _max, from the DSP)
+    static bool isEditKnob(const uint32_t i) { return i >= kParamEdit1 && i <= kParamEdit4; }
+    vze::Kind editKind(const uint32_t i) const
+    {
+        return vze::kind(static_cast<uint32_t>(fValues[kParamEditTarget]), static_cast<uint32_t>(fValues[kParamEditPage]),
+                         i - kParamEdit1);
+    }
+    // the range and value a control shows
+    void shown(const uint32_t i, float& lo, float& hi, float& val) const
+    {
+        if (isEditKnob(i))
+        {
+            const uint32_t k = i - kParamEdit1;
+            lo = fValues[kParamEdit1Min + 3 * k];
+            hi = fValues[kParamEdit1Max + 3 * k];
+            val = fValues[kParamEdit1Val + 3 * k];
+            return;
+        }
+        lo = kParams[i].min;
+        hi = kParams[i].max;
+        val = fValues[i];
+    }
+
+private:
     // a control's label in its panel: without the panel's prefix ("M1 level" -> "level")
     static const char* shortName(const uint32_t i)
     {
@@ -352,10 +391,18 @@ struct VZView
     {
         const ParamDef& p(kParams[i]);
         const Rect& r = fCtl[i];
-        const double cx = r.x + r.w / 2, v = fValues[i];
+        float lo, hi, fv;
+        shown(i, lo, hi, fv);
+        const double cx = r.x + r.w / 2, v = fv;
         char s[24];
         cairo_set_source_rgb(cr, 0.75, 0.77, 0.80);
-        label(cr, shortName(i), cx, r.y + r.h - 4, r.w - 2);
+        label(cr, isEditKnob(i) ? vze::name(editKind(i)) : shortName(i), cx, r.y + r.h - 4, r.w - 2);
+        if (isEditKnob(i) && hi <= lo)               // nothing to set on this page
+        {
+            cairo_set_source_rgb(cr, 0.35, 0.37, 0.40);
+            text(cr, "-", cx, r.y + 38, 14, 0, true);
+            return;
+        }
 
         if ((p.hints & kParameterIsBoolean) != 0)   // a switch
         {
@@ -381,8 +428,8 @@ struct VZView
         // a knob: an arc from the minimum (or from 0 when the range spans it) to the value
         const double rad = std::fmin(r.w * 0.36, 19.0), cy = r.y + 32;
         const double a0 = M_PI * 0.75, a1 = M_PI * 2.25;
-        const double n = (v - p.min) / (p.max - p.min);
-        const double zero = p.min < 0 && p.max > 0 ? -p.min / (p.max - p.min) : 0.0;
+        const double n = (v - lo) / (hi - lo);
+        const double zero = lo < 0 && hi > 0 ? -lo / (hi - lo) : 0.0;
         cairo_set_line_width(cr, 4);
         cairo_set_source_rgb(cr, 0.24, 0.26, 0.30);
         cairo_new_path(cr);
@@ -395,7 +442,10 @@ struct VZView
         else cairo_arc(cr, cx, cy, rad, av, az);
         cairo_stroke(cr);
         cairo_set_source_rgb(cr, 0.95, 0.95, 0.95);
-        std::snprintf(s, sizeof s, "%d", static_cast<int>(std::lround(v)));
+        if (isEditKnob(i))
+            vze::text(editKind(i), static_cast<int32_t>(std::lround(v)), s, sizeof s);
+        else
+            std::snprintf(s, sizeof s, "%d", static_cast<int>(std::lround(v)));
         text(cr, s, cx, cy + 4.5, 12, 0, true);
     }
 

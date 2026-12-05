@@ -16,6 +16,18 @@ is not heard, it bends the phase of the next one.</p>
 <ul>
   <li><b>Voice</b>: Level (the whole voice), Octave, Bend range (semitones, for the pitch bend wheel), Pitch env
     depth (how far the pitch envelope moves the pitch).</li>
+  <li><b>Edit</b>: what the next page edits: Edit (a module M1 .. M8, or PITCH), Edit page (ENVELOPE, KEY FOLLOW,
+    VELOCITY, MORE) and Step (the envelope's step, or the key follow point 1 .. 6). The module being edited is
+    highlighted in the widget.</li>
+  <li><b>Edit values</b>: four knobs that set what Edit chose, each named after it ("M2 Rate"):
+    <ul>
+      <li>ENVELOPE: Rate, Level, Sustain (this step is the sustain point), End step.</li>
+      <li>KEY FOLLOW: Key, Level at that point; Rate key, Rate KF (how the keys speed up every envelope).</li>
+      <li>VELOCITY: Curve, Sens (how velocity moves the level, or the pitch); Rate curve, Rate sens (how it
+        speeds up the envelopes).</li>
+      <li>MORE: Amp sens, Vel rate (velocity speeds up this step), Fixed (a fixed pitch), Fix range (x1 / x16);
+        for PITCH: Range (NARROW / WIDE).</li>
+    </ul></li>
   <li><b>Lines</b>: each line's mode, MIX / PHASE / RING.</li>
   <li><b>Ext phase</b>: A&gt;B, B&gt;C, C&gt;D: a line's output bends the phase of the next line.</li>
   <li><b>Module 1 .. 8</b>: Level (its envelope's depth: 0 is off; in a PHASE line, the first module's level is
@@ -26,10 +38,10 @@ is not heard, it bends the phase of the next one.</p>
 
 <h2>Tips</h2>
 <ul>
-  <li>The envelopes (8 steps each), key follow and velocity are kept with the voice but have no knobs here:
-    edit them with VZ Editor (riban-bw.github.io/vz-editor) through MIDI. A voice it sends (SysEx) replaces the
-    voice at once, and the widget shows it; the knobs keep their old values (a plugin can't move them) until
-    you turn one, which edits just that field of the new voice.</li>
+  <li>The Edit values knobs always show the voice as it is, after a preset or a voice sent by VZ Editor
+    (riban-bw.github.io/vz-editor) too. The other knobs keep their old values after a voice is sent (a plugin can't
+    move them) until you turn one, which edits just that field of the new voice. VZ Editor edits everything,
+    with graphs of the envelopes.</li>
   <li>The presets and snapshots keep the whole voice, not only what the knobs show.</li>
   <li>A sound that is too bright in a PHASE line: lower the first module's Level.</li>
 </ul>

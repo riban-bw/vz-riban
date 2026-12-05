@@ -32,6 +32,10 @@ velocity, fixed pitch, the name) is kept whole in the state and edited in VZ Edi
 | Voice | `octave` | Octave | -2 .. 2 | 0 | | integer | OCTAVE (314) |
 | Voice | `bend` | Bend range | 0 .. 12 | 2 | st | integer | plugin setting (not in the voice: the VZ-1 keeps it in operations) |
 | Voice | `pitch_depth` | Pitch env depth | 0 .. 63 | 0 | | integer | DCO ENV DEPTH (183) |
+| Edit | `edit_target` | Edit | M1 .. M8, PITCH | M1 | | enum | what the Edit values knobs edit (not in the voice) |
+| Edit | `edit_page` | Edit page | ENVELOPE / KEY FOLLOW / VELOCITY / MORE | ENVELOPE | | enum | which fields (below) |
+| Edit | `edit_step` | Step | 1 .. 8 | 1 | | integer | the envelope step; the key follow point (1 .. 6) |
+| Edit values | `edit_1` .. `edit_4` | Edit 1 .. 4 | -1 .. 1 | 0 | | integer, trigger | a nudge: +1 / -1 steps the field; see "The Edit pages" |
 | Lines | `line_a` .. `line_d` | Line A .. D | MIX / PHASE / RING | | | enum | line modes (1..4) |
 | Ext phase | `ext_ab`, `ext_bc`, `ext_cd` | A→B, B→C, C→D | off / on | off | | toggle | EXT PHASE (0); a group of 3 |
 | Module 1 .. 8 | `m1_level` .. | Level | 0 .. 99 | | | integer | DCA ENV DEPTH (175+m); 0 = module OFF |
@@ -41,7 +45,28 @@ velocity, fixed pitch, the name) is kept whole in the state and edited in VZ Edi
 | Vibrato | `vib_wave`, `vib_depth`, `vib_rate`, `vib_delay` | Wave, Depth, Rate, Delay | TRI / SAW UP / SAW DOWN / SQUARE; 0 .. 99 | | | enum / integer | VIBRATO (314..317) |
 | Tremolo | `trem_wave`, `trem_depth`, `trem_rate`, `trem_delay` | Wave, Depth, Rate, Delay | as vibrato | | | enum / integer | TREMOLO (318..321) |
 
-13 pages, 51 controls. The page order: Voice, Lines, Ext phase, Module 1..8, Vibrato, Tremolo.
+15 pages, 58 controls, and 4 hidden inputs `edit_1_set` .. `edit_4_set` (integer, trigger, resting at -1000: the
+host fires a value; zynthian does not show them). The page order: Voice, Edit, Edit values, Lines, Ext phase,
+Module 1..8, Vibrato, Tremolo.
+
+### The Edit pages
+The voice has hundreds of fields; the fixed pages above give the main ones. The rest are edited through four knobs
+whose meaning the Edit page sets (vz_edit.hpp; the same bytes and values as the firmware's MENU 1, vz_ui.h):
+
+| Edit page | Knob 1 | Knob 2 | Knob 3 | Knob 4 |
+|---|---|---|---|---|
+| ENVELOPE (Step: the step) | Rate 0..99 | Level 0..99 (PITCH -63..63) | Sustain: this step OFF / ON | End step 1..8 |
+| KEY FOLLOW (Step: the point, 1..6) | Key C0..C9 | Level 0..99 (PITCH 0..63) | Rate key (KF RATE, all envelopes) | Rate KF 0..99 |
+| VELOCITY | Curve 1..8 | Sens 0..31 | Rate curve (VEL RATE) | Rate sens 0..31 |
+| MORE | a module: Amp sens 0..7; PITCH: Range NARROW / WIDE | Vel rate: this step OFF / ON | a module: Fixed OFF / ON | a module: Fix range x1 / x16 |
+
+Each knob follows zynthian's dynamic range convention (zynthian_engine_jalv.py, `dyn_range_*`, as FM1Player's):
+outputs `edit_N_val`, `edit_N_min`, `edit_N_max` say what it sets now (min == max: nothing), the host sets it through
+`edit_N_set`, and while there is a range zynthian gives the knob that range and value: the encoders, MIDI learn and
+feedback follow the voice, a SysEx dump or a preset included. The widget names the knob after the field ("M2 Rate")
+and labels its values (OFF / ON, the keys). A host without the convention can nudge with `edit_N` (+1 / -1), and
+the native GUI draws the knobs from the outputs. The selections are not in the voice: a preset or a dump leaves
+them.
 
 ## Outputs (LV2 output ports → widget monitors, 15 Hz) — DONE (seen live in jalv's monitors on zynthian-v5)
 Updated 15 times a second (not every period), the levels in 3 dB steps, so a host forwards a change, and a GUI
@@ -87,8 +112,9 @@ a dashed box when the module is off. Everything from the outputs. A bar's rectan
 in pixels changes; nothing is touched while no note sounds and the bars are empty.
 
 ## Native GUI (X11, Cairo) — AGREED (built; drawn offline by tests/gui_shot.cpp, not yet in a host)
-The same diagram as the widget, with all 51 controls below it as knobs and selectors, by page (Voice, Lines, Ext
-phase, Module 1..8, Vibrato, Tremolo). Light on the host: everything but the level bars and the notes is drawn
+The same diagram as the widget, with all 58 controls below it as knobs and selectors, by page (Voice, Lines, Ext
+phase, Vibrato, Tremolo, Module 1..8, then Edit and Edit values in a row of their own; the Edit values knobs show
+what they set, from the outputs). Light on the host: everything but the level bars and the notes is drawn
 once into a surface (on the X server) and redrawn only when a control, the layout, the name or the size changes;
 the bars are drawn on top at most 15 times a second, only when one changed; nothing is drawn while the window is
 not on screen (zynthian keeps jalv.gtk3's window hidden until asked; it is checked twice a second).

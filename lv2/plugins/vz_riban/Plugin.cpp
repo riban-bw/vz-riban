@@ -5,6 +5,10 @@
  *   (vz_voice.hpp); a voice dump (SysEx Tone Data 1, as VZ Editor sends it) replaces it whole.
  * - The engine runs at 44.1 kHz as on the FM-1, in blocks of VZ_BLOCK frames; Resampler.hpp converts to the host's
  *   rate. MIDI events take effect at the block they fall in.
+ * - The Edit pages (vz_edit.hpp): Edit, Edit page and Step choose a field of the voice for each of the four Edit
+ *   knobs. Each knob follows zynthian's dynamic range convention: edit_N_val / _min / _max (outputs) say what it
+ *   sets now, edit_N_set (an input the host fires, then rests at -1000) sets it, and edit_N itself is a nudge
+ *   (+1 / -1: a step up / down) for a host that can't use the rest.
  * - The outputs (notes, the modules' envelope levels) are what the widget and the GUI draw, not audio: they are
  *   updated kMeterHz times a second, the levels in kMeterStepDb steps, so a host forwards a change (and a GUI
  *   redraws) a few times a second, not at every period with every wobble of a tremolo.
@@ -21,6 +25,7 @@
 #include "DistrhoPlugin.hpp"
 #include "ParamDefs.hpp"
 #include "vz_voice.hpp"
+#include "vz_edit.hpp"
 #include "vz_slots.hpp"
 #include "Resampler.hpp"
 
@@ -125,6 +130,19 @@ protected:
         fValues[index] = value;
         if (index == kParamBend)
             applyBend();
+        else if (index == kParamEditTarget || index == kParamEditPage || index == kParamEditStep)
+            publishEdit();
+        else if (index >= kParamEdit1 && index <= kParamEdit4)
+        {
+            const uint32_t k = index - kParamEdit1;   // a nudge: +1 / -1 steps the field (0: the rest)
+            if (value > 0.5f || value < -0.5f)
+                editSet(k, static_cast<int32_t>(fValues[kParamEdit1Val + 3 * k]) + (value > 0.0f ? 1 : -1));
+        }
+        else if (index >= kParamEdit1Set && index <= kParamEdit4Set)
+        {
+            if (value > -999.5f)                      // (-1000: the rest)
+                editSet(index - kParamEdit1Set, static_cast<int32_t>(std::lround(value)));
+        }
         else if (vzv::set(fVoice, index, value))
             fVoiceChanged = true;
     }
@@ -344,6 +362,35 @@ private:
             fEngine->bend(static_cast<int32_t>(fBendNorm * fValues[kParamBend] * 4096.0f));
     }
 
+    // ---- the Edit pages
+    vze::Kind editKind(const uint32_t k) const
+    {
+        return vze::kind(static_cast<uint32_t>(fValues[kParamEditTarget]), static_cast<uint32_t>(fValues[kParamEditPage]), k);
+    }
+
+    void editSet(const uint32_t k, const int32_t x)
+    {
+        if (vze::set(fVoice, static_cast<uint32_t>(fValues[kParamEditTarget]), editKind(k),
+                     static_cast<uint32_t>(fValues[kParamEditStep]), x))
+            loadVoice();   // (now: the outputs show the new value; the sound takes it at once)
+    }
+
+    // edit_N_val / _min / _max: what each Edit knob sets now (min == max: nothing)
+    void publishEdit()
+    {
+        const uint32_t target = static_cast<uint32_t>(fValues[kParamEditTarget]);
+        for (uint32_t k = 0; k < vze::kKnobs; ++k)
+        {
+            const vze::Kind kind = editKind(k);
+            int32_t lo, hi;
+            vze::range(kind, target, lo, hi);
+            fValues[kParamEdit1Val + 3 * k] = static_cast<float>(lo == hi ? 0 : vze::get(fVoice, target, kind,
+                                                                     static_cast<uint32_t>(fValues[kParamEditStep])));
+            fValues[kParamEdit1Min + 3 * k] = static_cast<float>(lo);
+            fValues[kParamEdit1Max + 3 * k] = static_cast<float>(hi);
+        }
+    }
+
     void takePending()
     {
         int expected = 2;
@@ -359,7 +406,7 @@ private:
     void syncParams()
     {
         for (uint32_t i = 0; i < vzv::kNumInputs; ++i)
-            if (i != kParamBend)
+            if (vzv::inVoice(i))
                 fValues[i] = vzv::get(fVoice, i);
     }
 
@@ -372,6 +419,7 @@ private:
         fValues[kParamLayout] = static_cast<float>(vzv::layout(fVoice));
         for (uint32_t i = 0; i < 4; ++i)
             fValues[kParamName1 + i] = static_cast<float>(vzv::namePart(fVoice, i));
+        publishEdit();
         fShownSeq.fetch_add(1, std::memory_order_acq_rel);
         std::memcpy(fShown, fVoice, kVoiceLen);
         fShownSeq.fetch_add(1, std::memory_order_release);

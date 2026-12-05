@@ -27,6 +27,14 @@
       "name": "Voice"
     },
     {
+      "symbol": "edit",
+      "name": "Edit"
+    },
+    {
+      "symbol": "edit_values",
+      "name": "Edit values"
+    },
+    {
       "symbol": "lines",
       "name": "Lines"
     },
@@ -125,6 +133,100 @@
       "max": 63,
       "def": 0,
       "group": "voice",
+      "hints": [
+        "integer"
+      ]
+    },
+    {
+      "symbol": "edit_target",
+      "name": "Edit",
+      "min": 0,
+      "max": 8,
+      "def": 0,
+      "group": "edit",
+      "hints": [
+        "integer"
+      ],
+      "enum": [
+        "M1",
+        "M2",
+        "M3",
+        "M4",
+        "M5",
+        "M6",
+        "M7",
+        "M8",
+        "PITCH"
+      ]
+    },
+    {
+      "symbol": "edit_page",
+      "name": "Edit page",
+      "min": 0,
+      "max": 3,
+      "def": 0,
+      "group": "edit",
+      "hints": [
+        "integer"
+      ],
+      "enum": [
+        "ENVELOPE",
+        "KEY FOLLOW",
+        "VELOCITY",
+        "MORE"
+      ]
+    },
+    {
+      "symbol": "edit_step",
+      "name": "Step",
+      "min": 1,
+      "max": 8,
+      "def": 1,
+      "group": "edit",
+      "hints": [
+        "integer"
+      ]
+    },
+    {
+      "symbol": "edit_1",
+      "name": "Edit 1",
+      "min": -1,
+      "max": 1,
+      "def": 0,
+      "group": "edit_values",
+      "hints": [
+        "integer"
+      ]
+    },
+    {
+      "symbol": "edit_2",
+      "name": "Edit 2",
+      "min": -1,
+      "max": 1,
+      "def": 0,
+      "group": "edit_values",
+      "hints": [
+        "integer"
+      ]
+    },
+    {
+      "symbol": "edit_3",
+      "name": "Edit 3",
+      "min": -1,
+      "max": 1,
+      "def": 0,
+      "group": "edit_values",
+      "hints": [
+        "integer"
+      ]
+    },
+    {
+      "symbol": "edit_4",
+      "name": "Edit 4",
+      "min": -1,
+      "max": 1,
+      "def": 0,
+      "group": "edit_values",
       "hints": [
         "integer"
       ]
@@ -765,6 +867,46 @@
       "hints": [
         "integer"
       ]
+    },
+    {
+      "symbol": "edit_1_set",
+      "name": "Edit 1 set",
+      "min": -1000,
+      "max": 127,
+      "def": -1000,
+      "hints": [
+        "integer"
+      ]
+    },
+    {
+      "symbol": "edit_2_set",
+      "name": "Edit 2 set",
+      "min": -1000,
+      "max": 127,
+      "def": -1000,
+      "hints": [
+        "integer"
+      ]
+    },
+    {
+      "symbol": "edit_3_set",
+      "name": "Edit 3 set",
+      "min": -1000,
+      "max": 127,
+      "def": -1000,
+      "hints": [
+        "integer"
+      ]
+    },
+    {
+      "symbol": "edit_4_set",
+      "name": "Edit 4 set",
+      "min": -1000,
+      "max": 127,
+      "def": -1000,
+      "hints": [
+        "integer"
+      ]
     }
   ],
   "outputs": [
@@ -879,6 +1021,126 @@
       "name": "Name 4",
       "min": 0,
       "max": 2097151,
+      "def": 0,
+      "hints": [
+        "integer"
+      ]
+    },
+    {
+      "symbol": "edit_1_val",
+      "name": "Edit 1 value",
+      "min": -63,
+      "max": 127,
+      "def": 0,
+      "hints": [
+        "integer"
+      ]
+    },
+    {
+      "symbol": "edit_1_min",
+      "name": "Edit 1 min",
+      "min": -63,
+      "max": 127,
+      "def": 0,
+      "hints": [
+        "integer"
+      ]
+    },
+    {
+      "symbol": "edit_1_max",
+      "name": "Edit 1 max",
+      "min": -63,
+      "max": 127,
+      "def": 0,
+      "hints": [
+        "integer"
+      ]
+    },
+    {
+      "symbol": "edit_2_val",
+      "name": "Edit 2 value",
+      "min": -63,
+      "max": 127,
+      "def": 0,
+      "hints": [
+        "integer"
+      ]
+    },
+    {
+      "symbol": "edit_2_min",
+      "name": "Edit 2 min",
+      "min": -63,
+      "max": 127,
+      "def": 0,
+      "hints": [
+        "integer"
+      ]
+    },
+    {
+      "symbol": "edit_2_max",
+      "name": "Edit 2 max",
+      "min": -63,
+      "max": 127,
+      "def": 0,
+      "hints": [
+        "integer"
+      ]
+    },
+    {
+      "symbol": "edit_3_val",
+      "name": "Edit 3 value",
+      "min": -63,
+      "max": 127,
+      "def": 0,
+      "hints": [
+        "integer"
+      ]
+    },
+    {
+      "symbol": "edit_3_min",
+      "name": "Edit 3 min",
+      "min": -63,
+      "max": 127,
+      "def": 0,
+      "hints": [
+        "integer"
+      ]
+    },
+    {
+      "symbol": "edit_3_max",
+      "name": "Edit 3 max",
+      "min": -63,
+      "max": 127,
+      "def": 0,
+      "hints": [
+        "integer"
+      ]
+    },
+    {
+      "symbol": "edit_4_val",
+      "name": "Edit 4 value",
+      "min": -63,
+      "max": 127,
+      "def": 0,
+      "hints": [
+        "integer"
+      ]
+    },
+    {
+      "symbol": "edit_4_min",
+      "name": "Edit 4 min",
+      "min": -63,
+      "max": 127,
+      "def": 0,
+      "hints": [
+        "integer"
+      ]
+    },
+    {
+      "symbol": "edit_4_max",
+      "name": "Edit 4 max",
+      "min": -63,
+      "max": 127,
       "def": 0,
       "hints": [
         "integer"

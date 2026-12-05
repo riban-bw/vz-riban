@@ -311,7 +311,7 @@ int main(int argc, char** argv)
         Host h(44100);
         CHECK(h.inst != nullptr, "instantiates at 44.1 kHz");
         if (!h.inst) return 1;
-        CHECK(h.inputs == 51 && h.index.size() == 65, "51 controls, 14 outputs (%zu, %zu)", h.inputs, h.index.size() - h.inputs);
+        CHECK(h.inputs == 62 && h.index.size() == 88, "62 controls, 26 outputs (%zu, %zu)", h.inputs, h.index.size() - h.inputs);
         const auto idle = h.play(0.1);
         CHECK(rms(idle, 0, idle.size()) == 0.0, "silent with no notes");
         CHECK(h.name() == "INIT VOICE  " && h.get("notes") == 0, "outputs: name \"%s\", no notes", h.name().c_str());
@@ -382,6 +382,59 @@ int main(int argc, char** argv)
         h.play(0.05);
         CHECK(h.saveVoice() == ipd, "state restore: the voice is IPD GRAND's, saved back the same");
         CHECK(h.name() == "IPD GRAND   ", "state restore: name output \"%s\"", h.name().c_str());
+    }
+
+    {   // the Edit pages: Edit / Edit page / Step choose what the Edit knobs set; their outputs say what (zynthian's
+        // dynamic range: _val, _min, _max), edit_N_set sets it, edit_N nudges it
+        Host h(44100);
+        auto voice = [&h]() {
+            const std::string hex = h.saveVoice();
+            std::vector<uint8_t> v(336);
+            for (size_t i = 0; i < 336 && hex.size() == 672; ++i) v[i] = static_cast<uint8_t>(std::stoi(hex.substr(2 * i, 2), nullptr, 16));
+            return v;
+        };
+        h.run({voiceDump(bank[0])});   // IPD GRAND
+        auto v = voice();
+        h.set("edit_target", 1); h.set("edit_page", 0); h.set("edit_step", 3);   // M2, ENVELOPE, step 3
+        h.run();
+        const int rate = static_cast<int>(h.get("edit_1_val")), lvl = static_cast<int>(h.get("edit_2_val"));
+        const int wantRate = (v[21 + 18 * 2 + 1] & 0x7F) >= 127 ? 99 : ((v[21 + 18 * 2 + 1] & 0x7F) * 99 + 63) / 127;
+        const int wantLvl = (v[30 + 18 * 2 + 1] & 0x7F) > 28 ? (v[30 + 18 * 2 + 1] & 0x7F) - 28 : 0;
+        CHECK(rate == wantRate && lvl == wantLvl && h.get("edit_1_min") == 0 && h.get("edit_1_max") == 99,
+              "M2 ENVELOPE step 3: rate %d (%d), level %d (%d), range 0..99", rate, wantRate, lvl, wantLvl);
+        CHECK(h.get("edit_4_min") == 1 && h.get("edit_4_max") == 8 && h.get("edit_4_val") == ((v[166] >> 4) & 7) + 1,
+              "  knob 4: the end step (%g)", h.get("edit_4_val"));
+        h.set("edit_1_set", 50); h.run(); h.set("edit_1_set", -1000); h.run();
+        v = voice();
+        CHECK((v[21 + 18 * 2 + 1] & 0x7F) == 64 && h.get("edit_1_val") == 50, "  edit_1_set 50: the rate byte 64 (%d), shown 50", v[21 + 18 * 2 + 1] & 0x7F);
+        h.set("edit_2_set", 99); h.run(); h.set("edit_2_set", -1000); h.run();
+        h.set("edit_2", -1); h.run(); h.set("edit_2", 0); h.run();
+        v = voice();
+        CHECK((v[30 + 18 * 2 + 1] & 0x7F) == 98 + 28 && h.get("edit_2_val") == 98, "  level 99, then a nudge down: 98 (%g)", h.get("edit_2_val"));
+        h.set("edit_3_set", 1); h.run(); h.set("edit_3_set", -1000); h.run();
+        v = voice();
+        int sus = -1;
+        for (int st = 0; st < 8; ++st) if (v[30 + 18 * st + 1] & 0x80) { sus = st; break; }
+        CHECK(sus == 2 && h.get("edit_3_val") == 1, "  sustain at step 3 (the first marked: step %d)", sus + 1);
+        h.set("edit_target", 8); h.set("edit_page", 1); h.set("edit_step", 2);   // PITCH, KEY FOLLOW, point 2
+        h.run();
+        CHECK(h.get("edit_2_min") == 0 && h.get("edit_2_max") == 63 && h.get("edit_1_min") == 12 && h.get("edit_1_max") == 120,
+              "PITCH KEY FOLLOW: key 12..120, level 0..63");
+        h.set("edit_2_set", 40); h.run(); h.set("edit_2_set", -1000); h.run();
+        v = voice();
+        CHECK(v[280 + 2 * 1 + 1] == 63 - 40, "  point 2 level 40: DCO KF byte %d", v[280 + 2 * 1 + 1]);
+        h.set("edit_page", 3); h.run();
+        CHECK(h.get("edit_3_min") == h.get("edit_3_max") && h.get("edit_4_min") == h.get("edit_4_max"),
+              "PITCH MORE: knobs 3 and 4 set nothing (min == max)");
+        h.set("edit_target", 0); h.set("edit_page", 2); h.run();   // M1 VELOCITY
+        h.set("edit_2_set", 31); h.run(); h.set("edit_2_set", -1000); h.run();
+        v = voice();
+        CHECK((v[304] & 0x1F) == 31, "M1 VELOCITY sens 31 (%d)", v[304] & 0x1F);
+        h.run({voiceDump(bank[8])});
+        h.run();
+        v = voice();
+        CHECK(h.get("edit_target") == 0 && h.get("edit_page") == 2 && h.get("edit_2_val") == (v[304] & 0x1F),
+              "a voice dump: the Edit selections stay, the knobs show the new voice (%g)", h.get("edit_2_val"));
     }
 
     {   // 48 kHz: resampled, same pitch, no sound idle

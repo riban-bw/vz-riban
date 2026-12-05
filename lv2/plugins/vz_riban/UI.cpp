@@ -148,7 +148,7 @@ protected:
         if (ev.button != 1)
             return false;
         const uint32_t now = ev.time;
-        if (i == fLastClick && now - fLastClickTime < 350)   // double-click: the default
+        if (i == fLastClick && now - fLastClickTime < 350 && !VZView::isEditKnob(i))   // double-click: the default
         {
             setValueEdit(i, p.def);
             fLastClick = -1;
@@ -158,7 +158,8 @@ protected:
         fLastClickTime = now;
         fDrag = i;
         fDragY = y;
-        fDragValue = v.fValues[i];
+        float lo, hi;
+        v.shown(static_cast<uint32_t>(i), lo, hi, fDragValue);
         editParameter(static_cast<uint32_t>(i), true);
         return true;
     }
@@ -167,11 +168,12 @@ protected:
     {
         if (fDrag < 0)
             return false;
-        const ParamDef& p(kParams[fDrag]);
-        const double range = p.max - p.min;
+        float lo, hi, cur;
+        v.shown(static_cast<uint32_t>(fDrag), lo, hi, cur);
+        const double range = hi - lo;
         const double perPixel = range / ((ev.mod & kModifierShift) ? 600.0 : 150.0);
         fDragValue = static_cast<float>(fDragValue + (fDragY - v.toY(ev.pos.getY())) * perPixel);
-        fDragValue = std::fmax(p.min, std::fmin(p.max, fDragValue));
+        fDragValue = std::fmax(lo, std::fmin(hi, fDragValue));
         fDragY = v.toY(ev.pos.getY());
         setValue(static_cast<uint32_t>(fDrag), fDragValue);
         return true;
@@ -182,9 +184,10 @@ protected:
         const int i = v.controlAt(v.toX(ev.pos.getX()), v.toY(ev.pos.getY()));
         if (i < 0)
             return false;
-        const ParamDef& p(kParams[i]);
-        const float step = (ev.mod & kModifierShift) || p.max - p.min <= 16.0f ? 1.0f : std::round((p.max - p.min) / 50.0f);
-        setValueEdit(i, v.fValues[i] + (ev.delta.getY() > 0 ? step : -step));
+        float lo, hi, cur;
+        v.shown(static_cast<uint32_t>(i), lo, hi, cur);
+        const float step = (ev.mod & kModifierShift) || hi - lo <= 16.0f ? 1.0f : std::round((hi - lo) / 50.0f);
+        setValueEdit(i, cur + (ev.delta.getY() > 0 ? step : -step));
         return true;
     }
 
@@ -219,6 +222,20 @@ private:
 
     void setValue(const uint32_t i, float val)
     {
+        if (VZView::isEditKnob(i))   // an Edit knob: its value goes through edit_N_set, its outputs show it
+        {
+            const uint32_t k = i - kParamEdit1;
+            float lo, hi, cur;
+            v.shown(i, lo, hi, cur);
+            val = std::round(std::fmax(lo, std::fmin(hi, val)));
+            if (hi <= lo || val == cur)
+                return;
+            v.fValues[kParamEdit1Val + 3 * k] = val;
+            setParameterValue(kParamEdit1Set + k, val);
+            fStaticDirty = true;
+            repaint();
+            return;
+        }
         const ParamDef& p(kParams[i]);
         val = std::fmax(p.min, std::fmin(p.max, val));
         val = std::round(val);   // every VZ-riban control is a step
