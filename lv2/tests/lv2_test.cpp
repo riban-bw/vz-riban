@@ -334,6 +334,14 @@ int main(int argc, char** argv)
         CHECK(h.inst != nullptr, "instantiates at 44.1 kHz");
         if (!h.inst) return 1;
         CHECK(h.inputs == 174 && h.index.size() == 353, "119 controls + 55 hidden, 179 outputs (%zu, %zu)", h.inputs, h.index.size() - h.inputs);
+        // jalv leaves notOnGUI ports out of its controls (unless -s) and ignores values sent to them: a <sym>_set
+        // port zynthian fires must not be one (zynthian hides them itself)
+        LilvNode* notOnGui = lilv_new_uri(gWorld, "http://lv2plug.in/ns/ext/port-props#notOnGUI");
+        int hidden = 0;
+        for (uint32_t i = 0; i < lilv_plugin_get_num_ports(gPlugin); ++i)
+            hidden += lilv_port_has_property(gPlugin, lilv_plugin_get_port_by_index(gPlugin, i), notOnGui) ? 1 : 0;
+        lilv_node_free(notOnGui);
+        CHECK(hidden == 0, "no notOnGUI ports: jalv takes every control zynthian sets (%d)", hidden);
         const auto idle = h.play(0.1);
         CHECK(rms(idle, 0, idle.size()) == 0.0, "silent with no notes");
         CHECK(h.name() == "INIT VOICE  " && h.get("notes") == 0, "outputs: name \"%s\", no notes", h.name().c_str());
