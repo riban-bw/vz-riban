@@ -12,8 +12,17 @@ two modules: <b>+</b> MIX (both heard), <b>&gt;</b> PHASE (the first bends the p
 <b>×</b> RING (the second, plus the two multiplied). An arrow from one line to the next is EXT PHASE: that line
 is not heard, it bends the phase of the next one.</p>
 
+<p>Top right: the mode when it is not NORMAL (COMBI, OP MEM, MULTI) and the notes sounding.</p>
+
 <h2>Controls</h2>
 <ul>
+  <li><b>Mode</b>: as the VZ-1's MODE. NORMAL: this voice on every key, 16 notes. COMBINATION: up to four voices,
+    placed by Key assign (1+2 layered, 1/2 split at Split, 1/2/3/4 split at the 4-way split points...): voice 1 is
+    this one (the presets and the other knobs edit it), voices 2 .. 4 are chosen on Part 2 .. 4. OPERATION MEMORY:
+    plays an operation sent from a VZ-1 or VZ Editor exactly as it was written. MULTI CHANNEL: eight parts, each
+    on its own MIDI channel (Part 1 .. 8: voice, MIDI ch, poly, level). The parts share 16 voices, so a layered
+    key assign plays fewer notes (1+2: 8).</li>
+  <li><b>4-way split</b>: the three split points of Key assign 1/2/3/4.</li>
   <li><b>Voice</b>: Level (the whole voice), Octave, Bend range (semitones, for the pitch bend wheel), Pitch env
     depth (how far the pitch envelope moves the pitch).</li>
   <li><b>Edit</b>: what the next page edits: Edit (a module M1 .. M8, or PITCH), Edit page (ENVELOPE, KEY FOLLOW,
@@ -39,6 +48,8 @@ is not heard, it bends the phase of the next one.</p>
     up to an octave), AT vib depth, AT vib rate, AT trem depth, AT trem rate, AT env bias (the level, by each
     module's AMP SENS). A negative sensitivity works the other way. These belong to the player, not the voice: a
     preset leaves them as they are, a snapshot keeps them.</li>
+  <li><b>Part 1 .. 8</b>: each part's voice (one of the 128 VZ-riban voices; part 1 is this voice), MIDI channel
+    and poly (MULTI CHANNEL) and level. Parts 2 .. 4 are also the combination's voices.</li>
 </ul>
 
 <h2>Tips</h2>

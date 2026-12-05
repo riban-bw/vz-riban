@@ -23,6 +23,14 @@
   "github": "riban-bw/VZ-riban",
   "groups": [
     {
+      "symbol": "mode",
+      "name": "Mode"
+    },
+    {
+      "symbol": "split4",
+      "name": "4-way split"
+    },
+    {
       "symbol": "voice",
       "name": "Voice"
     },
@@ -97,9 +105,124 @@
     {
       "symbol": "at2",
       "name": "After touch 2"
+    },
+    {
+      "symbol": "part1",
+      "name": "Part 1"
+    },
+    {
+      "symbol": "part2",
+      "name": "Part 2"
+    },
+    {
+      "symbol": "part3",
+      "name": "Part 3"
+    },
+    {
+      "symbol": "part4",
+      "name": "Part 4"
+    },
+    {
+      "symbol": "part5",
+      "name": "Part 5"
+    },
+    {
+      "symbol": "part6",
+      "name": "Part 6"
+    },
+    {
+      "symbol": "part7",
+      "name": "Part 7"
+    },
+    {
+      "symbol": "part8",
+      "name": "Part 8"
     }
   ],
   "params": [
+    {
+      "symbol": "mode",
+      "name": "Mode",
+      "min": 0,
+      "max": 3,
+      "def": 0,
+      "group": "mode",
+      "hints": [
+        "integer"
+      ],
+      "enum": [
+        "NORMAL",
+        "COMBINATION",
+        "OPERATION MEMORY",
+        "MULTI CHANNEL"
+      ]
+    },
+    {
+      "symbol": "key_assign",
+      "name": "Key assign",
+      "min": 0,
+      "max": 8,
+      "def": 0,
+      "group": "mode",
+      "hints": [
+        "integer"
+      ],
+      "enum": [
+        "1+2",
+        "1/2",
+        "1+2+3+4",
+        "1+2/3+4",
+        "1/3",
+        "1/3+4",
+        "1+2/3",
+        "1+2+3/4",
+        "1/2/3/4"
+      ]
+    },
+    {
+      "symbol": "split",
+      "name": "Split",
+      "min": 12,
+      "max": 120,
+      "def": 60,
+      "group": "mode",
+      "hints": [
+        "integer"
+      ]
+    },
+    {
+      "symbol": "split_12",
+      "name": "Split 1/2",
+      "min": 12,
+      "max": 120,
+      "def": 52,
+      "group": "split4",
+      "hints": [
+        "integer"
+      ]
+    },
+    {
+      "symbol": "split_23",
+      "name": "Split 2/3",
+      "min": 12,
+      "max": 120,
+      "def": 68,
+      "group": "split4",
+      "hints": [
+        "integer"
+      ]
+    },
+    {
+      "symbol": "split_34",
+      "name": "Split 3/4",
+      "min": 12,
+      "max": 120,
+      "def": 84,
+      "group": "split4",
+      "hints": [
+        "integer"
+      ]
+    },
     {
       "symbol": "level",
       "name": "Level",
@@ -959,6 +1082,354 @@
       ]
     },
     {
+      "symbol": "p1_ch",
+      "name": "P1 MIDI ch",
+      "min": 1,
+      "max": 16,
+      "def": 1,
+      "group": "part1",
+      "hints": [
+        "integer"
+      ]
+    },
+    {
+      "symbol": "p1_poly",
+      "name": "P1 poly",
+      "min": 0,
+      "max": 16,
+      "def": 2,
+      "group": "part1",
+      "hints": [
+        "integer"
+      ]
+    },
+    {
+      "symbol": "p1_level",
+      "name": "P1 level",
+      "min": 0,
+      "max": 99,
+      "def": 99,
+      "group": "part1",
+      "hints": [
+        "integer"
+      ]
+    },
+    {
+      "symbol": "p2_voice",
+      "name": "P2 voice",
+      "min": 0,
+      "max": 127,
+      "def": 1,
+      "group": "part2",
+      "hints": [
+        "integer"
+      ],
+      "enum": "voices"
+    },
+    {
+      "symbol": "p2_ch",
+      "name": "P2 MIDI ch",
+      "min": 1,
+      "max": 16,
+      "def": 2,
+      "group": "part2",
+      "hints": [
+        "integer"
+      ]
+    },
+    {
+      "symbol": "p2_poly",
+      "name": "P2 poly",
+      "min": 0,
+      "max": 16,
+      "def": 2,
+      "group": "part2",
+      "hints": [
+        "integer"
+      ]
+    },
+    {
+      "symbol": "p2_level",
+      "name": "P2 level",
+      "min": 0,
+      "max": 99,
+      "def": 99,
+      "group": "part2",
+      "hints": [
+        "integer"
+      ]
+    },
+    {
+      "symbol": "p3_voice",
+      "name": "P3 voice",
+      "min": 0,
+      "max": 127,
+      "def": 2,
+      "group": "part3",
+      "hints": [
+        "integer"
+      ],
+      "enum": "voices"
+    },
+    {
+      "symbol": "p3_ch",
+      "name": "P3 MIDI ch",
+      "min": 1,
+      "max": 16,
+      "def": 3,
+      "group": "part3",
+      "hints": [
+        "integer"
+      ]
+    },
+    {
+      "symbol": "p3_poly",
+      "name": "P3 poly",
+      "min": 0,
+      "max": 16,
+      "def": 2,
+      "group": "part3",
+      "hints": [
+        "integer"
+      ]
+    },
+    {
+      "symbol": "p3_level",
+      "name": "P3 level",
+      "min": 0,
+      "max": 99,
+      "def": 99,
+      "group": "part3",
+      "hints": [
+        "integer"
+      ]
+    },
+    {
+      "symbol": "p4_voice",
+      "name": "P4 voice",
+      "min": 0,
+      "max": 127,
+      "def": 3,
+      "group": "part4",
+      "hints": [
+        "integer"
+      ],
+      "enum": "voices"
+    },
+    {
+      "symbol": "p4_ch",
+      "name": "P4 MIDI ch",
+      "min": 1,
+      "max": 16,
+      "def": 4,
+      "group": "part4",
+      "hints": [
+        "integer"
+      ]
+    },
+    {
+      "symbol": "p4_poly",
+      "name": "P4 poly",
+      "min": 0,
+      "max": 16,
+      "def": 2,
+      "group": "part4",
+      "hints": [
+        "integer"
+      ]
+    },
+    {
+      "symbol": "p4_level",
+      "name": "P4 level",
+      "min": 0,
+      "max": 99,
+      "def": 99,
+      "group": "part4",
+      "hints": [
+        "integer"
+      ]
+    },
+    {
+      "symbol": "p5_voice",
+      "name": "P5 voice",
+      "min": 0,
+      "max": 127,
+      "def": 4,
+      "group": "part5",
+      "hints": [
+        "integer"
+      ],
+      "enum": "voices"
+    },
+    {
+      "symbol": "p5_ch",
+      "name": "P5 MIDI ch",
+      "min": 1,
+      "max": 16,
+      "def": 5,
+      "group": "part5",
+      "hints": [
+        "integer"
+      ]
+    },
+    {
+      "symbol": "p5_poly",
+      "name": "P5 poly",
+      "min": 0,
+      "max": 16,
+      "def": 2,
+      "group": "part5",
+      "hints": [
+        "integer"
+      ]
+    },
+    {
+      "symbol": "p5_level",
+      "name": "P5 level",
+      "min": 0,
+      "max": 99,
+      "def": 99,
+      "group": "part5",
+      "hints": [
+        "integer"
+      ]
+    },
+    {
+      "symbol": "p6_voice",
+      "name": "P6 voice",
+      "min": 0,
+      "max": 127,
+      "def": 5,
+      "group": "part6",
+      "hints": [
+        "integer"
+      ],
+      "enum": "voices"
+    },
+    {
+      "symbol": "p6_ch",
+      "name": "P6 MIDI ch",
+      "min": 1,
+      "max": 16,
+      "def": 6,
+      "group": "part6",
+      "hints": [
+        "integer"
+      ]
+    },
+    {
+      "symbol": "p6_poly",
+      "name": "P6 poly",
+      "min": 0,
+      "max": 16,
+      "def": 2,
+      "group": "part6",
+      "hints": [
+        "integer"
+      ]
+    },
+    {
+      "symbol": "p6_level",
+      "name": "P6 level",
+      "min": 0,
+      "max": 99,
+      "def": 99,
+      "group": "part6",
+      "hints": [
+        "integer"
+      ]
+    },
+    {
+      "symbol": "p7_voice",
+      "name": "P7 voice",
+      "min": 0,
+      "max": 127,
+      "def": 6,
+      "group": "part7",
+      "hints": [
+        "integer"
+      ],
+      "enum": "voices"
+    },
+    {
+      "symbol": "p7_ch",
+      "name": "P7 MIDI ch",
+      "min": 1,
+      "max": 16,
+      "def": 7,
+      "group": "part7",
+      "hints": [
+        "integer"
+      ]
+    },
+    {
+      "symbol": "p7_poly",
+      "name": "P7 poly",
+      "min": 0,
+      "max": 16,
+      "def": 2,
+      "group": "part7",
+      "hints": [
+        "integer"
+      ]
+    },
+    {
+      "symbol": "p7_level",
+      "name": "P7 level",
+      "min": 0,
+      "max": 99,
+      "def": 99,
+      "group": "part7",
+      "hints": [
+        "integer"
+      ]
+    },
+    {
+      "symbol": "p8_voice",
+      "name": "P8 voice",
+      "min": 0,
+      "max": 127,
+      "def": 7,
+      "group": "part8",
+      "hints": [
+        "integer"
+      ],
+      "enum": "voices"
+    },
+    {
+      "symbol": "p8_ch",
+      "name": "P8 MIDI ch",
+      "min": 1,
+      "max": 16,
+      "def": 8,
+      "group": "part8",
+      "hints": [
+        "integer"
+      ]
+    },
+    {
+      "symbol": "p8_poly",
+      "name": "P8 poly",
+      "min": 0,
+      "max": 16,
+      "def": 2,
+      "group": "part8",
+      "hints": [
+        "integer"
+      ]
+    },
+    {
+      "symbol": "p8_level",
+      "name": "P8 level",
+      "min": 0,
+      "max": 99,
+      "def": 99,
+      "group": "part8",
+      "hints": [
+        "integer"
+      ]
+    },
+    {
       "symbol": "edit_1_set",
       "name": "Edit 1 set",
       "min": -1000,
@@ -1239,5 +1710,137 @@
   ],
   "widget": {
     "half_height": true
+  },
+  "enums": {
+    "voices": [
+      "1A-1 IPD GRAND",
+      "1A-2 UPRIGHT",
+      "1A-3 TINE EP",
+      "1A-4 REED EP",
+      "1A-5 PUNCHY EP",
+      "1A-6 HARPSICHORD",
+      "1A-7 FUNKY CLAV",
+      "1A-8 TOY PIANO",
+      "1B-1 ROCK ORGAN",
+      "1B-2 JAZZ ORGAN",
+      "1B-3 GOSPEL ORGN",
+      "1B-4 SOFT FLUTES",
+      "1B-5 CHURCH PIPE",
+      "1B-6 REED ORGAN",
+      "1B-7 COMBO ORGAN",
+      "1B-8 THEATRE ORG",
+      "1C-1 STRING ENS",
+      "1C-2 SLOW STRING",
+      "1C-3 CHAMBER STR",
+      "1C-4 PIZZICATO",
+      "1C-5 CELLO SOLO",
+      "1C-6 TREMOLO STR",
+      "1C-7 SYNTH STRNG",
+      "1C-8 HIGH STRINGS",
+      "1D-1 BRASS SECT",
+      "1D-2 SOFT HORNS",
+      "1D-3 TRUMPET",
+      "1D-4 TROMBONE",
+      "1D-5 FRENCH HORN",
+      "1D-6 SYNTH BRASS",
+      "1D-7 STAB BRASS",
+      "1D-8 MUTE TRUMPT",
+      "1E-1 FLUTE",
+      "1E-2 PAN PIPES",
+      "1E-3 CLARINET",
+      "1E-4 OBOE",
+      "1E-5 BASSOON",
+      "1E-6 SMOOTH SAX",
+      "1E-7 BLUES HARP",
+      "1E-8 OCARINA",
+      "1F-1 NYLON GTR",
+      "1F-2 STEEL GTR",
+      "1F-3 12 STRING",
+      "1F-4 ARCHTOP GTR",
+      "1F-5 CLEAN ELEC",
+      "1F-6 HARP",
+      "1F-7 SITARISH",
+      "1F-8 BANJO",
+      "1G-1 MARIMBA",
+      "1G-2 VIBRAPHONE",
+      "1G-3 XYLOPHONE",
+      "1G-4 GLOCKENSPIEL",
+      "1G-5 KALIMBA",
+      "1G-6 STEEL PAN",
+      "1G-7 LOG DRUM",
+      "1G-8 CELESTA",
+      "1H-1 TUBULAR BEL",
+      "1H-2 TOWER BELL",
+      "1H-3 HANDBELLS",
+      "1H-4 MUSIC BOX",
+      "1H-5 CRYSTAL",
+      "1H-6 TEMPLE GONG",
+      "1H-7 WINE GLASS",
+      "1H-8 TINY BELLS",
+      "2A-1 FINGER BASS",
+      "2A-2 PICK BASS",
+      "2A-3 SLAP BASS",
+      "2A-4 FRETLESS",
+      "2A-5 UPRIGHT BAS",
+      "2A-6 MUTED BASS",
+      "2A-7 ROUND BASS",
+      "2A-8 FUNKY BASS",
+      "2B-1 SAW BASS",
+      "2B-2 SQUARE BASS",
+      "2B-3 SWEEP BASS",
+      "2B-4 SUB BASS",
+      "2B-5 GROWL BASS",
+      "2B-6 ZAP BASS",
+      "2B-7 OCTAVE BASS",
+      "2B-8 HOLLOW BASS",
+      "2C-1 SAW LEAD",
+      "2C-2 SQUARE LEAD",
+      "2C-3 SCREAMER",
+      "2C-4 SINE LEAD",
+      "2C-5 OVERDRIVE",
+      "2C-6 8-BIT LEAD",
+      "2C-7 BRASSY LEAD",
+      "2C-8 WAH LEAD",
+      "2D-1 WARM PAD",
+      "2D-2 ANALOG PAD",
+      "2D-3 SILK PAD",
+      "2D-4 SWEEP PAD",
+      "2D-5 HOLLOW PAD",
+      "2D-6 NIGHT PAD",
+      "2D-7 MOVING PAD",
+      "2D-8 BOWED PAD",
+      "2E-1 STARDUST",
+      "2E-2 AURORA",
+      "2E-3 GLASS PAD",
+      "2E-4 HALO",
+      "2E-5 SHIMMER",
+      "2E-6 NEBULA",
+      "2E-7 MORNING MIST",
+      "2E-8 CELESTIAL",
+      "2F-1 AAH CHOIR",
+      "2F-2 OOH CHOIR",
+      "2F-3 MALE CHOIR",
+      "2F-4 HIGH VOICES",
+      "2F-5 VOCAL PAD",
+      "2F-6 WHISPERS",
+      "2F-7 DOO VOICE",
+      "2F-8 HUMMING",
+      "2G-1 KICK DRUM",
+      "2G-2 SNARE DRUM",
+      "2G-3 CLOSED HAT",
+      "2G-4 OPEN HAT",
+      "2G-5 TOM TOM",
+      "2G-6 CONGA",
+      "2G-7 HAND CLAP",
+      "2G-8 WOOD BLOCK",
+      "2H-1 WIND",
+      "2H-2 SURF",
+      "2H-3 LASER",
+      "2H-4 TWO TONE",
+      "2H-5 UFO",
+      "2H-6 DROPLETS",
+      "2H-7 THUNDER",
+      "2H-8 HEARTBEAT"
+    ]
   }
 }

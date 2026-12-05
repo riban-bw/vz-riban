@@ -5,11 +5,14 @@ VZ-10M compatible iPD synthesizer, playing one VZ voice with 16 notes. Built wit
 with a native GUI (X11, Cairo) and a [zynthian](https://zynthian.org) widget (`zyngui:widget`) in the same bundle.
 
 - URI `urn:riban:vz-riban` · symbol `vz_riban` · GPL-3.0-only (as the repository)
-- Mono out, MIDI in: notes, sustain, pitch bend, channel after touch, all notes off, and VZ-1 voice dumps (SysEx), as
-  [VZ Editor](https://riban-bw.github.io/vz-editor/) sends them
-- 65 controls in 17 pages (Voice, Edit, Edit values, Lines, Ext phase, Module 1..8, Vibrato, Tremolo, After
-  touch 1..2); the whole
-  voice (envelopes, key follow, velocity...) is the plugin's state, so presets and snapshots keep everything
+- Mono out, MIDI in: notes, sustain, pitch bend, channel after touch, all notes off, and VZ-1 voice and operation
+  dumps (SysEx), as [VZ Editor](https://riban-bw.github.io/vz-editor/) sends them
+- The VZ-1's four modes (the Mode page): NORMAL, COMBINATION (up to 4 voices split or layered by the key assign),
+  OPERATION MEMORY (an operation as a VZ-1 or VZ Editor sends it) and MULTI CHANNEL (8 parts on their own MIDI
+  channels); the parts' voices come from the 128 VZ-riban voices
+- 102 controls in 25 pages (Mode, 4-way split, Voice, Edit, Edit values, Lines, Ext phase, Module 1..8, Vibrato,
+  Tremolo, After touch 1..2, Part 1..8); the whole voice (envelopes, key follow, velocity...) is the plugin's
+  state, so presets and snapshots keep everything
 - An editor for the rest of the voice: Edit chooses a module (or the pitch), a page (envelope, key follow, velocity,
   more) and a step; the four Edit values knobs then set those fields. On zynthian they show the real value, range
   and name (dynamic range controllers); other hosts get a nudge (+1 / -1) per knob

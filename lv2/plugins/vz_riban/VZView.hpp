@@ -27,7 +27,7 @@
 
 START_NAMESPACE_DISTRHO
 
-static constexpr double kW = 960.0, kH = 680.0;   // the design frame
+static constexpr double kW = 960.0, kH = 1040.0;   // the design frame
 static constexpr uint32_t kInputs = kParamNotes;  // the controls; the outputs follow
 
 struct Rect { double x, y, w, h; bool has(double px, double py) const { return px >= x && px < x + w && py >= y && py < y + h; } };
@@ -137,7 +137,8 @@ struct VZView
     double toY(const double y) const { return (y - offY()) / scale(); }
 
     // ---- layout: the diagram (y 0..170), the first row of panels (Voice, Lines, Ext, Vibrato, Tremolo), then the
-    // modules, 4 a row, then the other panels (Edit, Edit values, After touch 1..2), narrower cells to fit a row
+    // modules, 4 a row, then the other panels (Mode, 4-way split, Edit, Edit values, After touch 1..2, Part 1..8),
+    // as many a row as fit, a selector as wide as its longest name
     void layout()
     {
         const double pad = 10, cell = 44, panelH = 112;
@@ -152,20 +153,40 @@ struct VZView
         const double modW = (kW - 2 * pad - 3 * 8) / 4;
         for (uint32_t m = 0; m < 8; ++m)
             fPanel[kGroupM1 + m] = {pad + (m % 4) * (modW + 8), y + panelH + 8 + (m / 4) * (panelH + 8), modW, panelH};
+        bool flowed[kGroupCount] = {};
         x = pad;
+        double fy = y + 3 * (panelH + 8);
         for (uint32_t g = 0; g < kGroupCount; ++g)
         {
-            bool placed = g >= kGroupM1 && g <= kGroupM8;
+            bool fixed = g >= kGroupM1 && g <= kGroupM8;
             for (uint32_t r : row1)
-                placed = placed || r == g;
-            if (placed)
+                fixed = fixed || r == g;
+            if (fixed)
                 continue;
-            const double w = countIn(g) * 56 + 12;
-            fPanel[g] = {x, y + 3 * (panelH + 8), w, panelH};
+            double w = 12;
+            for (uint32_t i = 0; i < kInputs; ++i)
+                if (kParams[i].group == static_cast<int>(g))
+                    w += ctlWidth(i, cell);
+            if (x + w > kW - pad)
+            {
+                x = pad;
+                fy += panelH + 8;
+            }
+            fPanel[g] = {x, fy, w, panelH};
+            double cx = x + 6;
+            for (uint32_t i = 0; i < kInputs; ++i)
+                if (kParams[i].group == static_cast<int>(g))
+                {
+                    fCtl[i] = {cx, fy + 24, ctlWidth(i, cell), panelH - 28};
+                    cx += fCtl[i].w;
+                }
+            flowed[g] = true;
             x += w + 8;
         }
         for (uint32_t g = 0; g < kGroupCount; ++g)
         {
+            if (flowed[g])
+                continue;
             const uint32_t n = countIn(g);
             const double cw = (fPanel[g].w - 12) / n;
             uint32_t k = 0;
@@ -173,6 +194,15 @@ struct VZView
                 if (kParams[i].group == static_cast<int>(g))
                     fCtl[i] = {fPanel[g].x + 6 + cw * k++, fPanel[g].y + 24, cw, panelH - 28};
         }
+    }
+
+    // a control's cell in a flowed panel: a selector as wide as its longest name
+    static double ctlWidth(const uint32_t i, const double cell)
+    {
+        size_t longest = 0;
+        for (uint32_t e = 0; e < kParams[i].enumCount; ++e)
+            longest = std::fmax(longest, std::strlen(kParams[i].enumLabels[e]));
+        return longest > 6 ? std::fmax(cell, longest * 5.6 + 12) : cell;
     }
 
     static uint32_t countIn(const uint32_t g)
@@ -220,7 +250,7 @@ private:
     static const char* shortName(const uint32_t i)
     {
         const char* n = kParams[i].name;
-        if ((n[0] == 'M' && n[1] >= '1' && n[1] <= '8' && n[2] == ' ') )
+        if ((n[0] == 'M' || n[0] == 'P') && n[1] >= '1' && n[1] <= '8' && n[2] == ' ')   // "M1 level", "P2 voice"
             return n + 3;
         if (std::strncmp(n, "Vibr ", 5) == 0 || std::strncmp(n, "Trem ", 5) == 0)
             return n + 5;
