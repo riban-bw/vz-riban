@@ -89,8 +89,8 @@ to set), the host sets it through `<sym>_set` (a hidden trigger input, resting a
 zynthian gives the knob that range and value: the encoders, MIDI learn and feedback follow the voice, a SysEx dump
 or a preset included. The `<sym>_set` port's scale points label the values (SINE .., OFF / ON, x1 / x16, the keys'
 names, the steps); zynthian shows them with the zynthian-ui change that reads them (branch `dyn-range-labels`),
-else the numbers. A host without the convention can nudge with `<sym>` (+1 / -1), and the native GUI draws the
-knobs from the outputs.
+else the numbers. A host without the convention can nudge with `<sym>` (+1 / -1), and the native GUI shows and sets them as the
+VZ-1's MENU 1 does (see Native GUI).
 
 ### Modes
 As the VZ-1's (firmware/src/vz1.c `perf_setup`, `note_on`, `in_zone`, `voice_alloc`), in `vz_slot.inc` and
@@ -168,13 +168,30 @@ the diagram, from the knobs' outputs (`<sym>_val`):
 The page is the controller screen's (its controllers' symbols); the graph is drawn again only when what it shows
 changes.
 
-## Native GUI (X11, Cairo) — AGREED (built; drawn offline by tests/gui_shot.cpp, not yet in a host)
-The same diagram as the widget, with all 119 controls below it as knobs and selectors, by page (Voice, Lines, Ext
-phase, Vibrato, Tremolo, then the other pages, as many a row as fit; the module editor's knobs show their value
-and range from the outputs). Light on the host: everything but the level bars and the notes is drawn
-once into a surface (on the X server) and redrawn only when a control, the layout, the name or the size changes;
-the bars are drawn on top at most 15 times a second, only when one changed; nothing is drawn while the window is
-not on screen (zynthian keeps jalv.gtk3's window hidden until asked; it is checked twice a second).
+## Native GUI (X11, Cairo) — DONE (drawn offline by tests/gui_shot.cpp, its keys checked there; issue #7)
+A panel that works as the VZ-1's (and as the firmware's UI, docs/PANEL.md), 960 x 520, scaled to the window: a
+backlit LCD (the VZ-1's yellow-green, large monospaced text) and its keys:
+- **MODE**: NORMAL, COMBINATION, OPERATION MEMORY, MULTI CHANNEL (the `mode` control; its LED lit)
+- **PLAY**: the play page: the voice's name and lines (NORMAL), the key assign and the 4 patches (COMBINATION,
+  OPERATION MEMORY), the 8 areas' voice, channel, poly and level (MULTI CHANNEL)
+- **MENU 1**: the voice, function by function as the VZ-1 numbers them: 00 LINE, 01 WAVE FORM, 02 DETUNE,
+  03 DCO ENVELOPE, 04 DCO ENV DEPTH, 05 DCO KF LEVEL, 06 DCO VEL LEVEL, 07 VIBRATO, 08 OCTAVE, 09 DCA ENVELOPE,
+  10 DCA ENV DEPTH, 11 DCA KF LEVEL, 12 DCA VEL LEVEL, 13 TREMOLO, 14 AMP SENS, 15 TOTAL LEVEL, 16 KF RATE,
+  17 VEL RATE (each step's switch a row). 18 VOICE NAME is not there (the name is the voice's: a preset or a dump).
+- **MENU 2**: KEY ASSIGN (and the split points), PITCH BEND, AFTER TOUCH, PART (a part's voice, channel, poly, level)
+- **DISPLAY**: MENU 1's function as a graph, as the VZ-1's: the lines, an envelope (the cursor's step thick, the
+  sustain held, the end), a key follow curve (KF LEVEL, KF RATE), a velocity curve and what the sensitivity does
+- **FUNCTION** ◀ ▶ the function, **CURSOR** ▲ ▼ the parameter (or a click on its row), **VALUE** the dial (drag up /
+  down, Shift slower; or scroll, Ctrl 10 at a time; scrolling over the LCD too) and - / +
+- the module keys **M1..M8**, **PITCH** (MENU 2: **P1..P8**, the part): the module the per-module functions edit (a
+  DCO function goes to its DCA one) and PITCH the DCO's (a DCA function goes to its DCO one); lit when the module is
+  on, outlined when it is edited, with its live level as a bar
+The per-module values are the module editor's (`module`, `<sym>_set`, `<sym>_val/_min/_max`): what is set here goes
+through the ports zynthian uses, so both stay in step ("--": nothing to set there, as a fixed pitch's FINE).
+Light on the host: all but the level bars and the notes is drawn once into a surface (on the X server) and redrawn
+only when a value, the page or the size changes; the bars are drawn on top at most 15 times a second, only when one
+changed; nothing is drawn while the window is not on screen (zynthian keeps jalv.gtk3's window hidden until asked;
+it is checked twice a second).
 
 ## Help page — DONE (tested on zynthian-v5)
 `zyngui/zynthian_widget_vz_riban.html`: what the widget shows, the pages of controls, editing the rest of a voice

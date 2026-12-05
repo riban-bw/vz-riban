@@ -2,11 +2,11 @@
  * VZ-riban - native GUI (DPF / DGL, Cairo backend, X11UI)
  *
  * The view (layout, drawing) is VZView.hpp; this adds the host and the mouse:
- *   knob: drag up/down or scroll (Shift: fine), double-click: default · selector: click (right-click: back) or
- *   scroll · switch: click
+ *   the panel's keys: click · the VALUE dial: drag up / down (Shift: slower) or scroll (Ctrl: 10 at a time) ·
+ *   the LCD: click a row for the cursor, scroll for its value
  *
- * Light on the host: the view's static layer (panels, controls, the diagram but its bars) is drawn once into a
- * surface and redrawn only when a control, the layout, the name or the size changes; the level bars and the notes
+ * Light on the host: the view's static layer (the LCD, the keys: all but the level bars) is drawn once into a
+ * surface and redrawn only when a value, the page or the size changes; the level bars and the notes
  * (outputs that move as notes play) are drawn on top at most kMeterFps times a second, and only when one changed;
  * nothing is drawn while the window is not on screen (X11Visible.cpp).
  *
@@ -33,13 +33,14 @@ using DGL_NAMESPACE::CairoGraphicsContext;
 static constexpr double kMeterFps = 15.0;        // the level bars' redraws a second, at most
 static constexpr double kVisibleCheck = 0.5;     // seconds between asking whether the window is on screen
 
-class VZRibanUI : public UI
+class VZRibanUI : public UI, private VZView::Host
 {
 public:
     VZRibanUI()
         : UI(DISTRHO_UI_DEFAULT_WIDTH, DISTRHO_UI_DEFAULT_HEIGHT)
     {
         setGeometryConstraints(static_cast<uint>(kW / 2), static_cast<uint>(kH / 2), true);
+        v.fHost = this;
     }
 
     ~VZRibanUI() override
@@ -55,6 +56,8 @@ protected:
         if (index >= kParamCount || v.fValues[index] == value)
             return;
         v.fValues[index] = value;
+        if (index == kParamModule && value < 8.0f)   // the host chose a module: MENU 1 edits it
+            v.fModule = static_cast<uint32_t>(value);
         if (isMeter(index))
             fMeterDirty = true;          // drawn by uiIdle, at most kMeterFps a second
         else
@@ -111,83 +114,66 @@ protected:
         fMeterDirty = false;
     }
     // ----------------------------------------------------------------------------------------------------------------
-    // Input
+    // Input: the panel's keys (click), the VALUE dial (drag up / down, or scroll), - / + (click; held: repeats);
+    // on the LCD a click puts the cursor on the row, scrolling changes the value at the cursor
 
     bool onMouse(const MouseEvent& ev) override
     {
         const double x = v.toX(ev.pos.getX()), y = v.toY(ev.pos.getY());
-        if (!ev.press)
-        {
-            if (fDrag < 0 || ev.button != 1)
-                return false;
-            editParameter(static_cast<uint32_t>(fDrag), false);
-            fDrag = -1;
-            return true;
-        }
-        const int i = v.controlAt(x, y);
-        if (i < 0)
-            return false;
-        const ParamDef& p(kParams[i]);
-        if ((p.hints & kParameterIsBoolean) != 0)
-        {
-            if (ev.button == 1)
-                setValueEdit(i, v.fValues[i] > 0.5f ? 0.0f : 1.0f);
-            return true;
-        }
-        if (p.enumCount > 0)
-        {
-            if (ev.button == 1 || ev.button == 3)
-            {
-                float nv = v.fValues[i] + (ev.button == 1 ? 1.0f : -1.0f);
-                if (nv > p.max) nv = p.min;
-                if (nv < p.min) nv = p.max;
-                setValueEdit(i, nv);
-            }
-            return true;
-        }
         if (ev.button != 1)
             return false;
-        const uint32_t now = ev.time;
-        if (i == fLastClick && now - fLastClickTime < 350 && !VZView::isEditKnob(i))   // double-click: the default
+        if (!ev.press)
         {
-            setValueEdit(i, p.def);
-            fLastClick = -1;
+            const bool was = fDialDrag;
+            fDialDrag = false;
+            return was;
+        }
+        const int h = v.hit(x, y);
+        if (h == VZView::kKeyNone)
+            return false;
+        if (VZView::isDial(h))
+        {
+            fDialDrag = true;
+            fDragY = y;
             return true;
         }
-        fLastClick = i;
-        fLastClickTime = now;
-        fDrag = i;
-        fDragY = y;
-        float lo, hi;
-        v.shown(static_cast<uint32_t>(i), lo, hi, fDragValue);
-        editParameter(static_cast<uint32_t>(i), true);
+        if (VZView::lcdRow(h) >= 0)
+        {
+            if (v.clickRow(VZView::lcdRow(h)))
+                redraw();
+            return true;
+        }
+        v.press(h);
+        redraw();
         return true;
     }
 
     bool onMotion(const MotionEvent& ev) override
     {
-        if (fDrag < 0)
+        if (!fDialDrag)
             return false;
-        float lo, hi, cur;
-        v.shown(static_cast<uint32_t>(fDrag), lo, hi, cur);
-        const double range = hi - lo;
-        const double perPixel = range / ((ev.mod & kModifierShift) ? 600.0 : 150.0);
-        fDragValue = static_cast<float>(fDragValue + (fDragY - v.toY(ev.pos.getY())) * perPixel);
-        fDragValue = std::fmax(lo, std::fmin(hi, fDragValue));
-        fDragY = v.toY(ev.pos.getY());
-        setValue(static_cast<uint32_t>(fDrag), fDragValue);
+        const double y = v.toY(ev.pos.getY()), px = (ev.mod & kModifierShift) ? 24.0 : 8.0;   // a step every px
+        const int steps = static_cast<int>((fDragY - y) / px);
+        if (steps != 0)
+        {
+            fDragY -= steps * px;
+            v.change(steps);
+            redraw();
+        }
         return true;
     }
 
     bool onScroll(const ScrollEvent& ev) override
     {
-        const int i = v.controlAt(v.toX(ev.pos.getX()), v.toY(ev.pos.getY()));
-        if (i < 0)
+        const double x = v.toX(ev.pos.getX()), y = v.toY(ev.pos.getY());
+        const int h = v.hit(x, y);
+        const bool onLcd = x >= VZView::kLcdX && x < VZView::kLcdX + VZView::kLcdW && y >= VZView::kLcdY &&
+                           y < VZView::kLcdY + VZView::kLcdH;
+        if (!VZView::isDial(h) && !onLcd && h != VZView::kKeyMinus && h != VZView::kKeyPlus)
             return false;
-        float lo, hi, cur;
-        v.shown(static_cast<uint32_t>(i), lo, hi, cur);
-        const float step = (ev.mod & kModifierShift) || hi - lo <= 16.0f ? 1.0f : std::round((hi - lo) / 50.0f);
-        setValueEdit(i, cur + (ev.delta.getY() > 0 ? step : -step));
+        const int d = ev.delta.getY() > 0 ? 1 : ev.delta.getY() < 0 ? -1 : 0;
+        v.change((ev.mod & kModifierControl) ? 10 * d : d);
+        redraw();
         return true;
     }
 
@@ -215,43 +201,21 @@ private:
     {
         return std::chrono::duration<double>(std::chrono::steady_clock::now().time_since_epoch()).count();
     }
-    int fDrag = -1, fLastClick = -1;
-    uint32_t fLastClickTime = 0;
+    bool fDialDrag = false;
     double fDragY = 0.0;
-    float fDragValue = 0.0f;
 
-    void setValue(const uint32_t i, float val)
+    // VZView::Host: a control the panel changed
+    void set(const uint32_t index, const float value) override
     {
-        if (VZView::isEditKnob(i))   // a module editor knob: its value goes through <sym>_set, its outputs show it
-        {
-            const uint32_t k = i - kParamModLevel;
-            float lo, hi, cur;
-            v.shown(i, lo, hi, cur);
-            val = std::round(std::fmax(lo, std::fmin(hi, val)));
-            if (hi <= lo || val == cur)
-                return;
-            v.fValues[vze::valOut(k)] = val;
-            setParameterValue(kParamModLevelSet + k, val);
-            fStaticDirty = true;
-            repaint();
-            return;
-        }
-        const ParamDef& p(kParams[i]);
-        val = std::fmax(p.min, std::fmin(p.max, val));
-        val = std::round(val);   // every VZ-riban control is a step
-        if (val == v.fValues[i])
-            return;
-        v.fValues[i] = val;
-        setParameterValue(i, val);
-        fStaticDirty = true;
-        repaint();
+        editParameter(index, true);
+        setParameterValue(index, value);
+        editParameter(index, false);
     }
 
-    void setValueEdit(const int i, const float val)
+    void redraw()
     {
-        editParameter(static_cast<uint32_t>(i), true);
-        setValue(static_cast<uint32_t>(i), val);
-        editParameter(static_cast<uint32_t>(i), false);
+        fStaticDirty = true;
+        repaint();
     }
 
     DISTRHO_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(VZRibanUI)

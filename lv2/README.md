@@ -2,7 +2,7 @@
 
 The VZ-riban synthesizer as an LV2 instrument: the firmware's own engine (`firmware/src/vz_engine.h`), a Casio VZ-1 /
 VZ-10M compatible iPD synthesizer, playing one VZ voice with 16 notes. Built with [DPF](https://github.com/DISTRHO/DPF),
-with a native GUI (X11, Cairo) and a [zynthian](https://zynthian.org) widget (`zyngui:widget`) in the same bundle.
+with a native GUI that works as the VZ-1's panel (X11, Cairo: an LCD, MODE, MENU 1 / 2, DISPLAY, the module keys) and a [zynthian](https://zynthian.org) widget (`zyngui:widget`) in the same bundle.
 
 - URI `urn:riban:vz-riban` · symbol `vz_riban` · GPL-3.0-only (as the repository)
 - Mono out, MIDI in: notes, sustain, pitch bend, channel after touch, all notes off, and VZ-1 voice and operation
@@ -48,7 +48,7 @@ It plays the plugin against the firmware's engine (`tools/voices/render.c`):
 - the controls write the right bytes of the voice; the state saves and restores it; the outputs follow it
 - every preset restores its voice exactly; two instances don't share an engine
 
-It also draws the native GUI to `build/tests/gui.png` (`tests/gui_shot.cpp`).
+It also draws the native GUI to `build/tests/gui*.png` and checks what its keys set (`tests/gui_shot.cpp`).
 
 ## On zynthian
 

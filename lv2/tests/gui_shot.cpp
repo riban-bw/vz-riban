@@ -1,9 +1,23 @@
 // SPDX-License-Identifier: GPL-3.0-only
-// VZ-riban LV2: the native GUI's view (VZView.hpp) drawn to a PNG, with a voice and some notes sounding.
+// VZ-riban LV2: the native GUI's view (VZView.hpp) drawn to PNGs, with a voice and some notes sounding:
+// OUT.png MENU 1-09 DCA ENVELOPE on M2, and beside it OUT-play.png (NORMAL play), OUT-graph.png (OUT.png with
+// DISPLAY), OUT-vel.png (MENU 1-12 with DISPLAY), OUT-lines.png (MENU 1-00 with DISPLAY), OUT-multi.png (MULTI play)
 //   gui_shot OUT.png [WIDTH HEIGHT]
 #include "VZView.hpp"
 
 #include <cstdlib>
+#include <string>
+
+static bool shot(DISTRHO_NAMESPACE::VZView& v, const std::string& path, const int w, const int h)
+{
+    cairo_surface_t* s = cairo_image_surface_create(CAIRO_FORMAT_ARGB32, w, h);
+    cairo_t* cr = cairo_create(s);
+    v.draw(cr, w, h);
+    cairo_destroy(cr);
+    const bool ok = cairo_surface_write_to_png(s, path.c_str()) == CAIRO_STATUS_SUCCESS;
+    cairo_surface_destroy(s);
+    return ok;
+}
 
 int main(int argc, char** argv)
 {
@@ -44,11 +58,62 @@ int main(int argc, char** argv)
         v.fValues[vze::valOut(k) + 1] = static_cast<float>(lo);
         v.fValues[vze::valOut(k) + 2] = static_cast<float>(hi);
     }
-    cairo_surface_t* s = cairo_image_surface_create(CAIRO_FORMAT_ARGB32, w, h);
-    cairo_t* cr = cairo_create(s);
-    v.draw(cr, w, h);
-    cairo_destroy(cr);
-    const int ok = cairo_surface_write_to_png(s, argv[1]) == CAIRO_STATUS_SUCCESS;
-    cairo_surface_destroy(s);
-    return ok ? 0 : 1;
+    VZView t = v;                      // (the keys' checks, below, from here)
+    const std::string out = argv[1], base = out.size() > 4 ? out.substr(0, out.size() - 4) : out;
+    bool ok = true;
+    ok &= shot(v, base + "-play.png", w, h);
+    v.press(VZView::kKeyM1 + 1);       // M2: MENU 1-09 DCA ENVELOPE
+    v.fCur[1][9] = 5;                  // at LEVEL 3
+    ok &= shot(v, out, w, h);
+    v.press(VZView::kKeyDisplay);
+    ok &= shot(v, base + "-graph.png", w, h);
+    v.fFn[1] = 12;                     // DCA VEL LEVEL
+    v.fValues[vze::valOut(kParamVelCurve - kParamModLevel)] = 3;
+    v.fValues[vze::valOut(kParamVelSens - kParamModLevel)] = 24;
+    ok &= shot(v, base + "-vel.png", w, h);
+    v.fFn[1] = 0;                      // LINE
+    ok &= shot(v, base + "-lines.png", w, h);
+    v.press(VZView::kKeyPlay);
+    v.press(VZView::kKeyMulti);
+    ok &= shot(v, base + "-multi.png", w, h);
+    if (!ok)
+        return 1;
+
+    // the keys: what they set, as a host sees it
+    struct Rec : VZView::Host
+    {
+        uint32_t i = 0xFFFFFFFF; float x = 0; int n = 0;
+        void set(uint32_t index, float value) override { i = index; x = value; ++n; }
+    } rec;
+    t.fHost = &rec;
+    int bad = 0;
+    auto check = [&](const bool c, const char* what) { if (!c) { std::fprintf(stderr, "FAIL  GUI: %s\n", what); ++bad; } };
+    t.press(VZView::kKeyPitch);
+    check(t.fPage == VZView::kMenu1 && t.fFn[1] == 3 && rec.i == kParamModule && rec.x == 8, "PITCH: MENU 1-03 DCO ENVELOPE, Module PITCH");
+    t.press(VZView::kKeyM1 + 2);
+    check(t.fFn[1] == 9 && rec.i == kParamModule && rec.x == 2, "M3: MENU 1-09 DCA ENVELOPE, Module M3");
+    t.fValues[kParamModule] = 1;       // (the outputs are M2's)
+    t.fModule = 1;
+    t.press(VZView::kKeyCurDown); t.press(VZView::kKeyCurDown); t.press(VZView::kKeyCurDown);
+    const float was = t.fValues[vze::valOut(kParamEnvLevel2 - kParamModLevel)];
+    t.press(VZView::kKeyPlus);
+    check(rec.i == kParamModLevelSet + (kParamEnvLevel2 - kParamModLevel) && rec.x == was + 1, "+ on LEVEL 2: env_level_2_set");
+    rec.n = 0;
+    t.press(VZView::kKeyFnPrev);   // 08 OCTAVE
+    t.press(VZView::kKeyMinus);
+    check(t.fFn[1] == 8 && rec.i == kParamOctave && rec.x == -1 && rec.n == 1, "FUNCTION < then -: OCTAVE -1");
+    t.fFn[1] = 17;                     // VEL RATE: a step's bit
+    t.fCur[1][17] = 2 + 3;
+    const int mask = static_cast<int>(t.fValues[vze::valOut(kParamEnvVelRate - kParamModLevel)]);
+    t.press(VZView::kKeyPlus);
+    check(rec.i == kParamModLevelSet + (kParamEnvVelRate - kParamModLevel) && static_cast<int>(rec.x) == (mask | 8), "VEL RATE STEP 4 ON");
+    t.press(VZView::kKeyMenu2);
+    t.press(VZView::kKeyM1 + 3);
+    t.press(VZView::kKeyCurDown);
+    t.press(VZView::kKeyPlus);
+    check(t.fFn[2] == 3 && rec.i == kParamP4Ch, "MENU 2, P4, MIDI CH +");
+    t.press(VZView::kKeyCombi);
+    check(rec.i == kParamMode && rec.x == 1, "COMBINATION");
+    std::printf("%s    GUI keys (%d failed)\n", bad ? "FAIL" : "ok", bad);
+    return bad ? 1 : 0;
 }

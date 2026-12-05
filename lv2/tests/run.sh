@@ -11,4 +11,4 @@ c++ -O2 -Wall -std=c++17 -o build/tests/lv2_test tests/lv2_test.cpp $(pkg-config
 LV2_PATH="$PWD/bin" build/tests/lv2_test build/tests/vz_voice_render $ROOT/assets/banks/VZ-riban-1.syx $ROOT/assets/banks/VZ-riban-2.syx
 # the native GUI's view, drawn offline (look at it: build/tests/gui.png)
 c++ -O1 -std=c++17 -Wall -Iplugins/vz_riban -Idpf/distrho -o build/tests/gui_shot tests/gui_shot.cpp $(pkg-config --cflags --libs cairo)
-build/tests/gui_shot build/tests/gui.png && echo "ok    GUI drawn: build/tests/gui.png"
+build/tests/gui_shot build/tests/gui.png && echo "ok    GUI drawn: build/tests/gui*.png"
