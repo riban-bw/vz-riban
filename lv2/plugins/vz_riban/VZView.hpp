@@ -82,6 +82,13 @@ struct VZView
     uint32_t fModule = 0;                // the module last chosen (M1..M8), for the per-module functions
     uint32_t fPart = 0;                  // MENU 2: the part (0..7)
 
+    // the graph's nodes as last drawn (an envelope's steps, a key follow's points), for the mouse; and the drag
+    struct Node { double x, y, px; };    // px: an envelope step's start (the step before's end, after its hold)
+    Node fNodes[8] = {};
+    uint32_t fNodeCount = 0;
+    int fDragNode = -1;                  // the node dragged, -1: none
+    double fDragUnits = 0;               // an envelope's width in units while a step is dragged (its scale holds)
+
     // ---------------------------------------------------------------------------------------------------------------
     // The menus
 
@@ -400,10 +407,106 @@ struct VZView
     }
 
     // ---------------------------------------------------------------------------------------------------------------
+    // Dragging a graph's nodes: an envelope's step (across: its rate, the step's width; up / down: its level) or a key
+    // follow's point (across: its key, kept between its neighbours'; up / down: its level or rate)
+
+        static constexpr double kNodeGrab = 16;   // how near a node a press takes it
+
+    bool nodesShown() const
+    {
+        if (fPage != kMenu1 || !fGraphic)
+            return false;
+        const uint32_t g = curFn().graph;
+        return g == kGraphEnv || g == kGraphKf || g == kGraphKfr;
+    }
+    uint32_t nodeKnob1() const   // the first node's across knob (an envelope: Rate 1; a key follow: key 1)
+    {
+        const uint32_t g = curFn().graph;
+        return g == kGraphEnv ? kParamEnvRate1 : g == kGraphKfr ? kParamKfrKey1 : kParamKfKey1;
+    }
+
+    // the node nearest (x, y) in reach, else -1
+    int nodeAt(const double x, const double y) const
+    {
+        if (!nodesShown())
+            return -1;
+        int best = -1;
+        double bd = kNodeGrab * kNodeGrab;
+        for (uint32_t i = 0; i < fNodeCount; ++i)
+        {
+            const double dx = x - fNodes[i].x, dy = y - fNodes[i].y, d = dx * dx + dy * dy;
+            if (d <= bd)
+            {
+                bd = d;
+                best = static_cast<int>(i);
+            }
+        }
+        return best;
+    }
+
+    // a press on node i: the cursor goes to it (its level), the envelope's scale holds until the release
+    void grabNode(const int i)
+    {
+        if (i < 0 || static_cast<uint32_t>(i) >= fNodeCount)
+            return;
+        applyTarget();
+        fDragNode = i;
+        fDragUnits = envUnits();
+        cursor() = 2 * static_cast<uint32_t>(i) + 1;
+    }
+    void releaseNode() { fDragNode = -1; }
+    bool dragging() const { return fDragNode >= 0; }
+
+    // the node dragged to (x, y): sets what changed; true if anything did
+    bool dragNode(const double x, const double y)
+    {
+        if (fDragNode < 0 || !nodesShown())
+            return false;
+        const uint32_t i = static_cast<uint32_t>(fDragNode), k1 = nodeKnob1() + 2 * i, k2 = k1 + 1;
+        double across, up;
+        if (curFn().graph == kGraphEnv)
+        {
+            const double sx = (kGx1 - kGx0) / std::fmax(fDragUnits, 1);
+            across = 99 - ((x - fNodes[i].px) / sx - 4) * 99 / 22;   // len = 4 + (99 - rate) * 22 / 99
+            const bool pitch = out(kParamEnvLevel1, 1) < 0;
+            up = pitch ? ((kGy0 + kGy1) / 2 - y) * 128 / (kGy1 - kGy0) : (kGy1 - y) * 99 / (kGy1 - kGy0);
+        }
+        else
+        {
+            across = (x - kGx0) * 127 / (kGx1 - kGx0);
+            if (i > 0) across = std::fmax(across, out(k1 - 2));       // the keys stay in order
+            if (i < 5) across = std::fmin(across, out(k1 + 2));
+            up = (kGy1 - y) * std::fmax(1.0f, out(k2, 2)) / (kGy1 - kGy0);
+        }
+        const bool a = setKnob(k1, across), b = setKnob(k2, up);
+        if (a && !b)
+            cursor() = 2 * i;
+        else if (b)
+            cursor() = 2 * i + 1;
+        return a || b;
+    }
+
+    // a module editor knob to v (rounded, in its range); true if it changed
+    bool setKnob(const uint32_t knob, const double v)
+    {
+        const uint32_t k = knob - kParamModLevel, o = vze::valOut(k);
+        const float lo = fValues[o + 1], hi = fValues[o + 2];
+        if (hi <= lo)
+            return false;
+        const float nv = std::fmax(lo, std::fmin(hi, static_cast<float>(std::lround(v))));
+        if (nv == std::round(fValues[o]))
+            return false;
+        fValues[o] = nv;   // (until the DSP's output says so)
+        set(kParamModLevelSet + k, nv);
+        return true;
+    }
+
+    // ---------------------------------------------------------------------------------------------------------------
     // Layout
 
     static constexpr double kLcdX = 20, kLcdY = 58, kLcdW = 560, kLcdH = 330;   // the bezel
     static constexpr double kScrX = kLcdX + 14, kScrY = kLcdY + 14, kScrW = kLcdW - 28, kScrH = kLcdH - 28;
+    static constexpr double kGx0 = kScrX + 24, kGx1 = kScrX + kScrW - 24, kGy0 = kScrY + 58, kGy1 = kScrY + kScrH - 66;   // a graph
     static constexpr double kRowH = 27, kRowsY = kScrY + 42;
     static constexpr uint32_t kRows = 9;
     static constexpr double kDialX = 700, kDialY = 430, kDialR = 58;
@@ -730,7 +833,8 @@ struct VZView
     {
         Item it[24];
         const uint32_t n = items(it), c = cursorC() < n ? cursorC() : 0;
-        const double x0 = kScrX + 24, x1 = kScrX + kScrW - 24, y0 = kScrY + 58, y1 = kScrY + kScrH - 66;
+        const double x0 = kGx0, x1 = kGx1, y0 = kGy0, y1 = kGy1;
+        fNodeCount = 0;
         switch (curFn().graph)
         {
         case kGraphLines: drawLinesGraph(cr, kScrX + 100, kScrY + 60); break;
@@ -793,17 +897,27 @@ struct VZView
         }
     }
 
+    static constexpr double kEnvHold = 24;   // the sustain's hold, in units
+    double envLen(const int s) const { return 4 + (99 - out(kParamEnvRate1 + 2 * s)) * 22 / 99; }   // a step's width
+    double envUnits() const
+    {
+        const int end = std::max(1, std::min(8, static_cast<int>(out(kParamEnvEnd))));
+        const int sus = static_cast<int>(out(kParamEnvSustain));
+        double units = sus >= 1 && sus <= end ? kEnvHold : 0;
+        for (int s = 0; s < end; ++s)
+            units += envLen(s);
+        return units;
+    }
+
     void drawEnvGraph(cairo_t* cr, const double x0, const double y0, const double x1, const double y1, const uint32_t cur)
     {
         const bool pitch = out(kParamEnvLevel1, 1) < 0;   // PITCH: -63..63
         const int end = std::max(1, std::min(8, static_cast<int>(out(kParamEnvEnd))));
         const int sus = static_cast<int>(out(kParamEnvSustain));
         const int curStep = cur < 16 ? static_cast<int>(cur / 2) : -1;
-        const double hold = 24;
-        auto len = [&](const int s) { return 4 + (99 - out(kParamEnvRate1 + 2 * s)) * 22 / 99; };
-        double units = sus >= 1 && sus <= end ? hold : 0;
-        for (int s = 0; s < end; ++s)
-            units += len(s);
+        const double hold = kEnvHold;
+        auto len = [&](const int s) { return envLen(s); };
+        const double units = fDragNode >= 0 ? fDragUnits : envUnits();   // (dragged: the scale holds)
         const double sx = (x1 - x0) / std::fmax(units, 1), mid = (y0 + y1) / 2;
         auto ly = [&](const double l) { return pitch ? mid - l * (y1 - y0) / 128 : y1 - l * (y1 - y0) / 99; };
         dim(cr);
@@ -821,8 +935,10 @@ struct VZView
             cairo_move_to(cr, px, py);
             cairo_line_to(cr, nx, ny);
             cairo_stroke(cr);
-            cairo_rectangle(cr, nx - 3.5, ny - 3.5, 7, 7);
+            const double r = st == fDragNode ? 6 : 3.5;
+            cairo_rectangle(cr, nx - r, ny - r, 2 * r, 2 * r);
             cairo_fill(cr);
+            fNodes[fNodeCount++] = {nx, ny, px};
             std::snprintf(s, sizeof s, "%d", st + 1);
             mono(cr, s, (px + nx) / 2, y1 + 18, 14, 0);
             px = nx;
@@ -871,6 +987,7 @@ struct VZView
             const double r = p == cur / 2 ? 6 : 3.5;
             cairo_rectangle(cr, x - r, y - r, 2 * r, 2 * r);
             cairo_fill(cr);
+            fNodes[fNodeCount++] = {x, y, 0};
             px = x;
             py = y;
         }

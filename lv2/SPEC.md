@@ -167,6 +167,11 @@ the diagram, from the knobs' outputs (`<sym>_val`):
   speeds up the envelopes, `curve × sens/31` (the curves as tools/gen_vz_tables.py makes VZ_VELCURVE).
 The page is the controller screen's (its controllers' symbols); the graph is drawn again only when what it shows
 changes.
+A graph's nodes can be dragged (mouse or touch; a press within reach of a node takes the nearest): an envelope's
+step (across: its rate, the step's width; up / down: its level) or a key follow's point (across: its key, kept between
+its neighbours'; up / down: its level or rate). The knobs are set as turning them would (`zctrl.set_value`: the engine
+sends `<sym>_set`); the graph shows the value set until the output catches up (1 s at most after the release), and an
+envelope keeps its scale while a step is dragged. A knob with no range for the module (a nudge trigger) is not set.
 
 ## Native GUI (X11, Cairo) — DONE (drawn offline by tests/gui_shot.cpp, its keys checked there; issue #7)
 A panel that works as the VZ-1's (and as the firmware's UI, docs/PANEL.md), 960 x 520, scaled to the window: a
@@ -181,6 +186,9 @@ backlit LCD (the VZ-1's yellow-green, large monospaced text) and its keys:
 - **MENU 2**: KEY ASSIGN (and the split points), PITCH BEND, AFTER TOUCH, PART (a part's voice, channel, poly, level)
 - **DISPLAY**: MENU 1's function as a graph, as the VZ-1's: the lines, an envelope (the cursor's step thick, the
   sustain held, the end), a key follow curve (KF LEVEL, KF RATE), a velocity curve and what the sensitivity does
+  (an envelope's steps and a key follow's points can be dragged with the mouse: across the rate or the key, kept
+  between its neighbours'; up / down the level; the cursor goes to what changed; the envelope keeps its scale until
+  the release)
 - **FUNCTION** ◀ ▶ the function, **CURSOR** ▲ ▼ the parameter (or a click on its row), **VALUE** the dial (drag up /
   down, Shift slower; or scroll, Ctrl 10 at a time; scrolling over the LCD too) and - / +
 - the module keys **M1..M8**, **PITCH** (MENU 2: **P1..P8**, the part): the module the per-module functions edit (a

@@ -26,6 +26,11 @@
 # are highlighted. The values are the knobs' outputs (<sym>_val), so the graph follows the knobs, presets and
 # SysEx dumps alike; it is drawn again only when one changes.
 #
+# Dragging a graph's nodes (mouse or touch): an envelope's step (across: its rate, the step's width; up / down: its
+# level) or a key follow's point (across: its key, kept between its neighbours'; up / down: its level or rate). The
+# knobs are set as turning them would (zctrl.set_value: the engine sends <sym>_set); the graph shows the value set
+# until the knob's output catches up, and an envelope keeps its scale while a step is dragged.
+#
 # Light on the UI: the canvas items are made once; a bar's rectangle moves only when its height in pixels changes
 # (the plugin updates its levels ~15 times a second, in 3 dB steps), and nothing is touched while no note sounds
 # and every bar is already empty.
@@ -36,6 +41,7 @@
 
 import math
 import tkinter
+from time import monotonic
 
 from zyngui import zynthian_gui_config
 from zyngui import zynthian_widget_base
@@ -166,6 +172,16 @@ class zynthian_widget_vz_riban(zynthian_widget_base.zynthian_widget_base):
                                           state=tkinter.HIDDEN)
         self.graph = None                       # the graph showing ("env", "kf", "vel", "kfr"), or None: the diagram
         self.last = {}
+        self.nodes = []                         # the graph's nodes as drawn: (x, y, info) (see on_press)
+        self.drag = None                        # the node dragged: {"i", "kind", "units", ...}
+        self.pending = {}                       # values set by a drag, shown until the outputs say so: {<sym>_val: v}
+        self.pending_until = 0
+        self.last_graph = None
+        self.font_small = (zynthian_gui_config.font_family, 8)
+        self.top_h, self.pad = 0, 4
+        cv.bind("<ButtonPress-1>", self.on_press)
+        cv.bind("<B1-Motion>", self.on_motion)
+        cv.bind("<ButtonRelease-1>", self.on_release)
 
     def on_size(self, event):
         if not super().on_size(event):
@@ -334,17 +350,25 @@ class zynthian_widget_vz_riban(zynthian_widget_base.zynthian_widget_base):
                 return
         if not kind:
             return
+        if self.pending:                        # a drag's values, until the outputs catch up (1 s at most)
+            if not self.drag and monotonic() > self.pending_until:
+                self.pending = {}
+            for k, v in list(self.pending.items()):
+                if mon.get(k) == v and not self.drag:
+                    del self.pending[k]
+            mon = {**mon, **self.pending}
         keys = [k for k in mon if k.endswith("_val") and (k.startswith(kind + "_") or (kind == "vel" and k.startswith("vel_")))]
         if kind == "env":
             keys = [k for k in mon if k.startswith("env_") and k.endswith(("_val", "_min"))]
         data = tuple(sorted((k, mon.get(k)) for k in keys))
-        key = (kind, marks, target, data, self.width, self.height)
+        key = (kind, marks, target, data, self.width, self.height, self.drag and self.drag["i"])
         if key == self.last_graph:
             return
         self.last_graph = key
         title = f"{TARGETS[target] if kind != 'kfr' else ''}  {GRAPH_TITLES[kind]}".strip()
         cv.itemconfigure(self.graph_title, text=title)
         cv.delete("graph")
+        self.nodes = []
         if kind == "env":
             self.draw_env(mon, marks)
         elif kind == "vel":
@@ -380,6 +404,8 @@ class zynthian_widget_vz_riban(zynthian_widget_base.zynthian_widget_base):
         levels = [val(f"env_level_{s}_val") for s in range(1, 9)]
         hold = 24
         units = sum(4 + (99 - rates[s]) * 22 / 99 for s in range(end)) + (hold if 1 <= sus <= end else 0)
+        if self.drag and self.drag["kind"] == "env":
+            units = self.drag["units"]          # dragged: the scale holds
         sx = (x1 - x0) / max(units, 1)
         mid = (y0 + y1) / 2
         def ly(l):
@@ -393,8 +419,11 @@ class zynthian_widget_vz_riban(zynthian_widget_base.zynthian_widget_base):
         for s in range(end):
             nx, ny = px + (4 + (99 - rates[s]) * 22 / 99) * sx, ly(levels[s])
             on = (s + 1) in marks
+            grabbed = self.drag is not None and self.drag["i"] == s
             cv.create_line(px, py, nx, ny, fill=hl if on else tx, width=lw * (2 if on else 1), tags="graph")
-            r = lw + 1
+            r = lw + (4 if grabbed else 1)
+            self.nodes.append((nx, ny, {"sx": sx, "px": px, "pitch": pitch, "units": units,
+                                        "y": (y0, y1), "syms": (f"env_rate_{s + 1}", f"env_level_{s + 1}")}))
             cv.create_oval(nx - r, ny - r, nx + r, ny + r, fill=hl if on else tx, width=0, tags="graph")
             label = str(s + 1) + ("v" if vrate >> s & 1 else "")
             self.text((px + nx) / 2, y1 + 1, label, fill=hl if on else (MODULATING if vrate >> s & 1 else dim))
@@ -430,7 +459,9 @@ class zynthian_widget_vz_riban(zynthian_widget_base.zynthian_widget_base):
         cv.create_line(*[c for p in line for c in p], fill=tx, width=lw, tags="graph")
         for i, (x, y) in enumerate(pts):
             on = (i + 1) in marks
-            r = lw + (3 if on else 1)
+            r = lw + (3 if on else 1) + (2 if self.drag is not None and self.drag["i"] == i else 0)
+            self.nodes.append((x, y, {"x": (x0, x1), "y": (y0, y1), "top": top,
+                                      "syms": (f"{kind}_key_{i + 1}", f"{kind}_{name}_{i + 1}")}))
             cv.create_oval(x - r, y - r, x + r, y + r, fill=hl if on else tx, width=0, tags="graph")
             if on:
                 self.text(x, y - r - 1, str(i + 1), fill=hl, anchor=tkinter.S)
@@ -462,3 +493,71 @@ class zynthian_widget_vz_riban(zynthian_widget_base.zynthian_widget_base):
         for v in (0, 64, 127):
             self.text(x0 + v * (x1 - x0) / 127, y1 + 1, str(v), fill=dim)
 
+
+    # ---- dragging a graph's nodes
+    def zctrl(self, sym):
+        try:
+            return self.processor.controllers_dict[sym]
+        except Exception:
+            return None
+
+    def on_press(self, event):
+        """A press near a node of the graph takes it"""
+        self.drag = None
+        if self.graph not in ("env", "kf", "kfr") or not self.nodes:
+            return
+        reach = max(14, self.height * 0.1)
+        best, bd = None, reach * reach
+        for i, (x, y, info) in enumerate(self.nodes):
+            d = (event.x - x) ** 2 + (event.y - y) ** 2
+            if d <= bd:
+                best, bd = i, d
+        if best is None:
+            return
+        x, y, info = self.nodes[best]
+        self.drag = {"i": best, "kind": self.graph, "info": info, "units": info.get("units", 0)}
+        self.last_graph = None                  # drawn again, the node taken
+
+    def on_motion(self, event):
+        d = self.drag
+        if d is None or d["kind"] != self.graph:
+            return
+        info, i = d["info"], d["i"]
+        y0, y1 = info["y"]
+        across_sym, up_sym = info["syms"]
+        mon = {**(self.monitors or {}), **self.pending}
+        if d["kind"] == "env":
+            across = 99 - ((event.x - info["px"]) / max(info["sx"], 1e-6) - 4) * 99 / 22   # width = 4 + (99 - rate) * 22 / 99
+            if info["pitch"]:
+                up = ((y0 + y1) / 2 - event.y) * 128 / (y1 - y0)
+            else:
+                up = (y1 - event.y) * 99 / (y1 - y0)
+        else:
+            x0, x1 = info["x"]
+            across = (event.x - x0) * 127 / (x1 - x0)
+            kind = d["kind"]
+            lo_key = mon.get(f"{kind}_key_{i}_val") if i > 0 else None      # the keys stay in order
+            hi_key = mon.get(f"{kind}_key_{i + 2}_val") if i < 5 else None
+            if lo_key is not None:
+                across = max(across, lo_key)
+            if hi_key is not None:
+                across = min(across, hi_key)
+            up = (y1 - event.y) * max(1, info["top"]) / (y1 - y0)
+        changed = False
+        for sym, v in ((across_sym, across), (up_sym, up)):
+            z = self.zctrl(sym)
+            if z is None or z.is_trigger or z.value_max <= z.value_min:   # (a trigger: no range now)
+                continue
+            v = int(round(max(z.value_min, min(z.value_max, v))))
+            if v != int(round(z.value)):
+                z.set_value(v)
+                changed = True
+            self.pending[sym + "_val"] = v
+        if changed:
+            self.update_graph(mon)
+
+    def on_release(self, event):
+        if self.drag is not None:
+            self.drag = None
+            self.pending_until = monotonic() + 1.0
+            self.last_graph = None              # drawn again at its own scale

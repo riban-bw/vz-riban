@@ -3,7 +3,8 @@
  *
  * The view (layout, drawing) is VZView.hpp; this adds the host and the mouse:
  *   the panel's keys: click · the VALUE dial: drag up / down (Shift: slower) or scroll (Ctrl: 10 at a time) ·
- *   the LCD: click a row for the cursor, scroll for its value
+ *   the LCD: click a row for the cursor, scroll for its value · a graph (DISPLAY): drag an envelope's step or a key
+ *   follow's point (across: the rate or the key; up / down: the level)
  *
  * Light on the host: the view's static layer (the LCD, the keys: all but the level bars) is drawn once into a
  * surface and redrawn only when a value, the page or the size changes; the level bars and the notes
@@ -124,9 +125,21 @@ protected:
             return false;
         if (!ev.press)
         {
-            const bool was = fDialDrag;
+            const bool was = fDialDrag || v.dragging();
             fDialDrag = false;
+            if (v.dragging())
+            {
+                v.releaseNode();   // (the graph's scale may change now)
+                redraw();
+            }
             return was;
+        }
+        const int node = v.nodeAt(x, y);
+        if (node >= 0)
+        {
+            v.grabNode(node);
+            redraw();
+            return true;
         }
         const int h = v.hit(x, y);
         if (h == VZView::kKeyNone)
@@ -150,6 +163,12 @@ protected:
 
     bool onMotion(const MotionEvent& ev) override
     {
+        if (v.dragging())
+        {
+            if (v.dragNode(v.toX(ev.pos.getX()), v.toY(ev.pos.getY())))
+                redraw();
+            return true;
+        }
         if (!fDialDrag)
             return false;
         const double y = v.toY(ev.pos.getY()), px = (ev.mod & kModifierShift) ? 24.0 : 8.0;   // a step every px

@@ -19,6 +19,15 @@ static bool shot(DISTRHO_NAMESPACE::VZView& v, const std::string& path, const in
     return ok;
 }
 
+static void paint(DISTRHO_NAMESPACE::VZView& v)   // drawn, not saved: where the graph's nodes are
+{
+    cairo_surface_t* s = cairo_image_surface_create(CAIRO_FORMAT_ARGB32, static_cast<int>(DISTRHO_NAMESPACE::kW), static_cast<int>(DISTRHO_NAMESPACE::kH));
+    cairo_t* cr = cairo_create(s);
+    v.draw(cr, DISTRHO_NAMESPACE::kW, DISTRHO_NAMESPACE::kH);
+    cairo_destroy(cr);
+    cairo_surface_destroy(s);
+}
+
 int main(int argc, char** argv)
 {
     using namespace DISTRHO_NAMESPACE;
@@ -67,6 +76,7 @@ int main(int argc, char** argv)
     ok &= shot(v, out, w, h);
     v.press(VZView::kKeyDisplay);
     ok &= shot(v, base + "-graph.png", w, h);
+    VZView g = v;                      // (the graph drags' checks, below, from here)
     v.fFn[1] = 12;                     // DCA VEL LEVEL
     v.fValues[vze::valOut(kParamVelCurve - kParamModLevel)] = 3;
     v.fValues[vze::valOut(kParamVelSens - kParamModLevel)] = 24;
@@ -114,6 +124,35 @@ int main(int argc, char** argv)
     check(t.fFn[2] == 3 && rec.i == kParamP4Ch, "MENU 2, P4, MIDI CH +");
     t.press(VZView::kKeyCombi);
     check(rec.i == kParamMode && rec.x == 1, "COMBINATION");
-    std::printf("%s    GUI keys (%d failed)\n", bad ? "FAIL" : "ok", bad);
+
+    // the graphs: dragging a node (in the 960 x 520 frame)
+    g.fHost = &rec;
+    paint(g);
+    check(g.fNodeCount == static_cast<uint32_t>(g.out(kParamEnvEnd)) && g.fNodeCount >= 3, "DCA ENVELOPE graph: a node a step, to END");
+    const VZView::Node n3 = g.fNodes[2];
+    check(g.nodeAt(n3.x + 3, n3.y - 3) == 2 && g.nodeAt(n3.x + 60, n3.y + 60) != 2, "a press near step 3 takes it");
+    g.grabNode(2);
+    check(g.cursorC() == 5, "step 3 taken: the cursor on LEVEL 3");
+    const float l3 = g.fValues[vze::valOut(kParamEnvLevel3 - kParamModLevel)];
+    rec.n = 0;
+    check(g.dragNode(n3.x, n3.y - 30) && rec.i == kParamModLevelSet + (kParamEnvLevel3 - kParamModLevel) && rec.x > l3,
+          "step 3 dragged up: env_level_3_set higher");
+    const float r3 = g.fValues[vze::valOut(kParamEnvRate3 - kParamModLevel)];
+    check(g.dragNode(n3.x + 30, n3.y - 30) && rec.i == kParamModLevelSet + (kParamEnvRate3 - kParamModLevel) && rec.x < r3 &&
+          g.cursorC() == 4, "step 3 dragged right: env_rate_3_set slower, the cursor on RATE 3");
+    check(!g.dragNode(n3.x + 30, n3.y - 30), "no move: nothing set");
+    g.releaseNode();
+    g.fFn[1] = 11;                     // DCA KF LEVEL
+    paint(g);
+    check(g.fNodeCount == 6, "DCA KF LEVEL graph: 6 nodes");
+    g.grabNode(0);
+    g.dragNode(VZView::kGx1, g.fNodes[0].y);
+    check(rec.i == kParamModLevelSet + (kParamKfKey1 - kParamModLevel) &&
+          rec.x == g.fValues[vze::valOut(kParamKfKey2 - kParamModLevel)], "KF point 1 dragged past point 2: stops at its key");
+    g.releaseNode();
+    g.fFn[1] = 12;                     // DCA VEL LEVEL: no nodes
+    paint(g);
+    check(g.nodeAt(VZView::kGx0, VZView::kGy1) < 0, "DCA VEL LEVEL: nothing to drag");
+    std::printf("%s    GUI keys and graph drags (%d failed)\n", bad ? "FAIL" : "ok", bad);
     return bad ? 1 : 0;
 }
