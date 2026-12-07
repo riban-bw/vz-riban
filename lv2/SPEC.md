@@ -174,7 +174,7 @@ step (across: its rate, the step's width; up / down: its level) or a key follow'
 its neighbours'; up / down: its level or rate). The knobs are set as turning them would (`zctrl.set_value`: the engine
 sends `<sym>_set`); the graph shows the value set until the output catches up (1 s at most after the release), and an
 envelope keeps its scale while a step is dragged. A knob with no range for the module (a nudge trigger) is not set.
-The envelope's playheads (`env_target`, `env_pos_1` .. `_8`): a dot on the line for each note sounding, where it is
+The envelope's playheads (`env_target`, `env_pos_1` .. `_8`): a magenta dot on the line for each note sounding, where it is
 (in the sustain's hold while held; on the release's fade, down from the end step); none for another module. 16
 canvas items made once; a dot is moved only when its note's position changes (at most 15 times a second; never while
 its note is held at the sustain).
@@ -194,7 +194,7 @@ backlit LCD (the VZ-1's yellow-green, large monospaced text) and its keys:
   sustain held, the end), a key follow curve (KF LEVEL, KF RATE), a velocity curve and what the sensitivity does
   (an envelope's steps and a key follow's points can be dragged with the mouse: across the rate or the key, kept
   between its neighbours'; up / down the level; the cursor goes to what changed; the envelope keeps its scale until
-  the release; every note's place in the envelope as a dot, from `env_pos_1` .. `_8`)
+  the release; every note's place in the envelope as a magenta dot, from `env_pos_1` .. `_8`)
 - **FUNCTION** ◀ ▶ the function, **CURSOR** ▲ ▼ the parameter (or a click on its row), **VALUE** the dial (drag up /
   down, Shift slower; or scroll, Ctrl 10 at a time; scrolling over the LCD too) and - / +
 - the module keys **M1..M8**, **PITCH** (MENU 2: **P1..P8**, the part): the module the per-module functions edit (a

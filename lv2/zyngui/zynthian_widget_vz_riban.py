@@ -53,6 +53,7 @@ PLAY_MODES = ("", "COMBI", "OP MEM", "MULTI")   # the Mode control, short (NORMA
 FLOOR_DB = -48.0    # an envelope this low (or lower) draws as an empty bar
 HEARD = "#f99e33"   # a heard module's bar (as the native GUI)
 MODULATING = "#40adf2"  # a modulator's bar
+PLAYHEAD = "#ff45c8"    # the envelope's playheads (as the native GUI and VZ Editor): no other mark is magenta
 
 TARGETS = ("M1", "M2", "M3", "M4", "M5", "M6", "M7", "M8", "PITCH")
 GRAPH_TITLES = {"env": "ENVELOPE", "kf": "KEY FOLLOW", "vel": "VELOCITY", "kfr": "RATE KEY FOLLOW (all envelopes)"}
@@ -174,7 +175,7 @@ class zynthian_widget_vz_riban(zynthian_widget_base.zynthian_widget_base):
                                           state=tkinter.HIDDEN)
         # the envelope's playheads (env_pos_1..8): a dot per voice, made once, moved only when its position changes
         self.env_geo = None                     # the envelope as drawn: segments, sustain, end (draw_env)
-        self.pos_dots = [cv.create_oval(0, 0, 0, 0, fill=HEARD, outline=zynthian_gui_config.color_bg, width=1,
+        self.pos_dots = [cv.create_oval(0, 0, 0, 0, fill=PLAYHEAD, outline=zynthian_gui_config.color_bg, width=1,
                                         state=tkinter.HIDDEN, tags="envpos") for _ in range(16)]
         self.graph = None                       # the graph showing ("env", "kf", "vel", "kfr"), or None: the diagram
         self.last = {}

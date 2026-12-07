@@ -654,7 +654,7 @@ struct VZView
     {
         if (!fEnvShown || fValues[kParamEnvTarget] != fValues[kParamModule])
             return;
-        cairo_set_source_rgba(cr, 0.98, 0.62, 0.2, 0.75);
+        cairo_set_source_rgba(cr, 1.0, 0.27, 0.78, 0.75);   // magenta (#ff45c8): no other mark is
         for (uint32_t n = 0; n < 16; ++n)
         {
             const uint32_t pos = static_cast<uint32_t>(fValues[kParamEnvPos1 + n / 2]) >> (n & 1 ? 12 : 0) & 0xFFF;
