@@ -39,8 +39,8 @@ struct VZSlotApi {
     void (*allOff)(void);
     uint32_t (*active)(void);                 // notes sounding
     void (*levels)(float* lvl);               // 8: part 1's modules' envelopes now (the loudest note's), 0..1
-    uint32_t (*envPos)(uint32_t target);      // where part 1's newest note's envelope is (0..7 a module, 8 the pitch),
-                                              //   packed (vz_slot.inc slot_env_pos): 0 none
+    void (*envPos)(uint32_t target, uint32_t* pos);   // 8: where part 1's notes are in an envelope (0..7 a module's,
+                                                      //   8 the pitch's), two voices each (vz_slot.inc slot_env_pos)
     void (*render)(float* out);               // VZ_BLOCK frames, mono, -1..1
 };
 

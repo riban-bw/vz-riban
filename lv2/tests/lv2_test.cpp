@@ -333,7 +333,7 @@ int main(int argc, char** argv)
         Host h(44100);
         CHECK(h.inst != nullptr, "instantiates at 44.1 kHz");
         if (!h.inst) return 1;
-        CHECK(h.inputs == 174 && h.index.size() == 354, "119 controls + 55 hidden, 180 outputs (%zu, %zu)", h.inputs, h.index.size() - h.inputs);
+        CHECK(h.inputs == 174 && h.index.size() == 362, "119 controls + 55 hidden, 188 outputs (%zu, %zu)", h.inputs, h.index.size() - h.inputs);
         // jalv leaves notOnGUI ports out of its controls (unless -s) and ignores values sent to them: a <sym>_set
         // port zynthian fires must not be one (zynthian hides them itself)
         LilvNode* notOnGui = lilv_new_uri(gWorld, "http://lv2plug.in/ns/ext/port-props#notOnGUI");
@@ -444,36 +444,62 @@ int main(int argc, char** argv)
         CHECK(h.get("at_sens") == 99 && h.get("at_vib_depth") == 1, "a voice control leaves the after touch settings");
     }
 
-    {   // env_pos: where the newest note is in the edited module's envelope (vz_slot.inc slot_env_pos)
+    {   // env_target, env_pos_1..8: where each note is in the edited module's envelope (vz_slot.inc slot_env_pos)
         Host h(44100);
-        auto pos = [&h]() { return static_cast<uint32_t>(h.get("env_pos")); };
-        auto desc = [](uint32_t p, char* s) {
-            std::snprintf(s, 48, "on %u M%u phase %u step %u at %u", p >> 19 & 1, (p >> 15 & 15) + 1, p >> 13 & 3, p >> 10 & 7, p & 1023);
+        auto fields = [&h]() {   // the notes' fields, in voice order (0: none)
+            std::vector<uint32_t> f;
+            for (int k = 1; k <= 8; ++k)
+            {
+                const uint32_t x = static_cast<uint32_t>(h.get(("env_pos_" + std::to_string(k)).c_str()));
+                f.push_back(x & 0xFFF);
+                f.push_back(x >> 12);
+            }
+            return f;
+        };
+        auto notes = [](const std::vector<uint32_t>& f) {
+            std::vector<uint32_t> n;
+            for (uint32_t x : f) if (x) n.push_back(x);
+            return n;
+        };
+        auto desc = [](const std::vector<uint32_t>& n, char* s) {
+            int o = std::snprintf(s, 160, "%zu:", n.size());
+            for (uint32_t x : n) if (o < 140) o += std::snprintf(s + o, 160 - o, " p%u s%u %u", x >> 10 & 3, x >> 7 & 7, x & 127);
             return s;
         };
-        char a[48], b[48];
-        h.set("module", 0); h.run();   // M1: a slow attack to 99, down to 50 held, then a release to 0 (3 steps)
+        auto phase = [](uint32_t x) { return x >> 10 & 3; };
+        auto step = [](uint32_t x) { return x >> 7 & 7; };
+        auto frac = [](uint32_t x) { return x & 127; };
+        char a[160];
+        h.set("module", 0); h.run();   // M1: a slow attack to 99, down to 50 held, then a slow release to 0 (3 steps)
         fire(h, "env_rate_1", 25); fire(h, "env_level_1", 99); fire(h, "env_rate_2", 90); fire(h, "env_level_2", 50);
-        fire(h, "env_rate_3", 60); fire(h, "env_level_3", 0); fire(h, "env_sustain", 2); fire(h, "env_end", 3);
+        fire(h, "env_rate_3", 20); fire(h, "env_level_3", 0); fire(h, "env_sustain", 2); fire(h, "env_end", 3);
         h.play(0.1);
-        CHECK(pos() == 0, "env_pos: 0 with no notes (%u)", pos());
+        CHECK(notes(fields()).empty() && h.get("env_target") == 0, "env_pos: no notes, module M1 (%s)", desc(notes(fields()), a));
         h.play(0.15, {note(1, 69, 100)});
-        const uint32_t p1 = pos();
+        auto n1 = notes(fields());
         h.play(0.15);
-        const uint32_t p2 = pos();
-        CHECK((p1 >> 19 & 1) && (p1 >> 15 & 15) == 0 && (p1 >> 13 & 3) == 0 && (p1 >> 10 & 7) == 0 && (p1 & 1023) > 0 && (p1 & 1023) < 1023,
-              "env_pos: M1 in step 1's attack (%s)", desc(p1, a));
-        CHECK((p2 >> 13 & 3) == 0 && ((p2 >> 10 & 7) > 0 || (p2 & 1023) > (p1 & 1023)), "  and on, later (%s)", desc(p2, a));
-        h.play(4.0);
-        CHECK((pos() >> 13 & 3) == 1 && (pos() >> 10 & 7) == 1, "  held at the sustain, step 2 (%s)", desc(pos(), a));
+        auto n2 = notes(fields());
+        CHECK(n1.size() == 1 && phase(n1[0]) == 0 && step(n1[0]) == 0 && frac(n1[0]) > 0 && frac(n1[0]) < 127,
+              "env_pos: one note, in step 1's attack (%s)", desc(n1, a));
+        CHECK(n2.size() == 1 && phase(n2[0]) == 0 && (step(n2[0]) > 0 || frac(n2[0]) > frac(n1[0])), "  and on, later (%s)", desc(n2, a));
+        h.play(0.15, {note(1, 72, 100)});   // a second note, later: behind the first
+        auto n3 = notes(fields());
+        CHECK(n3.size() == 2 && step(n3[1]) == 0 && (step(n3[0]) > 0 || frac(n3[0]) > frac(n3[1])),
+              "  two notes, the second behind the first, each in its voice's field (%s)", desc(n3, a));
+        h.play(4.0, {note(1, 76, 100)});
+        auto n4 = notes(fields());
+        CHECK(n4.size() == 3 && phase(n4[0]) == 1 && phase(n4[1]) == 1 && phase(n4[2]) == 1 && step(n4[2]) == 1,
+              "  three notes, held at the sustain, step 2 (%s)", desc(n4, a));
         h.set("module", 1); h.run(); h.play(0.1);
-        CHECK(pos() == 0, "  M2 (off): 0 (%u)", pos());
+        CHECK(notes(fields()).empty() && h.get("env_target") == 1, "  M2 (off): none, module M2 (%s)", desc(notes(fields()), a));
         h.set("module", 0); h.run();
-        h.play(0.05, {note(0, 69, 0)});
-        const uint32_t r = pos();
-        CHECK((r >> 19 & 1) && (r >> 13 & 3) == 0 && (r >> 10 & 7) == 2, "  released: step 3 (%s)", desc(r, a));
-        h.play(6.0);
-        CHECK(pos() == 0, "  ended: 0 (%s)", desc(pos(), b));
+        h.play(0.1, {note(0, 72, 0)});   // (the outputs: every 1/15 s)
+        auto n5 = notes(fields());
+        int held = 0, released = 0;
+        for (uint32_t x : n5) { held += phase(x) == 1; released += phase(x) == 0 && step(x) == 2; }
+        CHECK(n5.size() == 3 && held == 2 && released == 1, "  one released: in step 3, two held (%s)", desc(n5, a));
+        h.play(20.0, {note(0, 69, 0), note(0, 76, 0)});
+        CHECK(notes(fields()).empty(), "  all ended: none (%s)", desc(notes(fields()), a));
     }
 
     {   // the module editor: Module selects M1..M8 or PITCH; each knob's outputs say its value and range there

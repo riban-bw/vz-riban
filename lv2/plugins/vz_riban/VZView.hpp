@@ -648,29 +648,34 @@ struct VZView
         cairo_restore(cr);
     }
 
-    // the envelope's playhead: where the newest note is on the graph (env_pos, vz_slot.inc slot_env_pos)
+    // the envelope's playheads: a dot for each note, where it is on the graph (env_target, env_pos_1..8: two notes
+    // each, vz_slot.inc slot_env_pos), a little translucent so notes on the same spot show darker
     void drawEnvPos(cairo_t* cr)
     {
-        const uint32_t pos = static_cast<uint32_t>(fValues[kParamEnvPos]);
-        if (!fEnvShown || !(pos >> 19 & 1) || (pos >> 15 & 15) != static_cast<uint32_t>(fValues[kParamModule]))
+        if (!fEnvShown || fValues[kParamEnvTarget] != fValues[kParamModule])
             return;
-        const uint32_t phase = pos >> 13 & 3;
-        const int step = static_cast<int>(pos >> 10 & 7);
-        const double f = (pos & 1023) / 1023.0;
-        if (step >= fEnvEnd)
-            return;
-        const Seg& g = fEnvSeg[step];
-        double x = g.x0 + (g.x1 - g.x0) * f, y = g.y0 + (g.y1 - g.y0) * f;
-        if (phase == 1 && step + 1 == fEnvSus)       // sustained: at the hold's middle
-            x = (g.x1 + fEnvHoldX) / 2;
-        else if (phase == 3)                         // the fade after the end: down from the end step
+        cairo_set_source_rgba(cr, 0.98, 0.62, 0.2, 0.75);
+        for (uint32_t n = 0; n < 16; ++n)
         {
-            x = fEnvSus == fEnvEnd ? fEnvHoldX : g.x1;   // (a sustain at the end: after its hold)
-            y = g.y1 + (fEnvZeroY - g.y1) * f;
+            const uint32_t pos = static_cast<uint32_t>(fValues[kParamEnvPos1 + n / 2]) >> (n & 1 ? 12 : 0) & 0xFFF;
+            const uint32_t phase = pos >> 10 & 3;
+            const int step = static_cast<int>(pos >> 7 & 7);
+            const double f = (pos & 127) / 127.0;
+            if (pos == 0 || step >= fEnvEnd)
+                continue;
+            const Seg& g = fEnvSeg[step];
+            double x = g.x0 + (g.x1 - g.x0) * f, y = g.y0 + (g.y1 - g.y0) * f;
+            if (phase == 1 && step + 1 == fEnvSus)       // sustained: at the hold's middle
+                x = (g.x1 + fEnvHoldX) / 2;
+            else if (phase == 3)                         // the fade after the end: down from the end step
+            {
+                x = fEnvSus == fEnvEnd ? fEnvHoldX : g.x1;   // (a sustain at the end: after its hold)
+                y = g.y1 + (fEnvZeroY - g.y1) * f;
+            }
+            cairo_new_sub_path(cr);
+            cairo_arc(cr, x, y, 6, 0, 6.283185307179586);
+            cairo_fill(cr);
         }
-        cairo_set_source_rgb(cr, 0.98, 0.62, 0.2);
-        cairo_arc(cr, x, y, 6, 0, 6.283185307179586);
-        cairo_fill(cr);
     }
 
     Rect barTrack(const uint32_t m) const

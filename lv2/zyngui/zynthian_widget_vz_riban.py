@@ -25,7 +25,8 @@
 # curves (Velocity) and the rate key follow (Rate key follow 1-2 .. 5-6). The steps or points the page's knobs edit
 # are highlighted. The values are the knobs' outputs (<sym>_val), so the graph follows the knobs, presets and
 # SysEx dumps alike; it is drawn again only when one changes.
-# The envelope graph has a playhead: where the newest note is in it (env_pos), a dot on the line, moved (not drawn again) when the position changes.
+# The envelope graph has playheads: a dot on the line for each note sounding, where it is in the envelope
+# (env_target, env_pos_1..8), moved (not drawn again) only when its note's position changes.
 #
 # Dragging a graph's nodes (mouse or touch): an envelope's step (across: its rate, the step's width; up / down: its
 # level) or a key follow's point (across: its key, kept between its neighbours'; up / down: its level or rate). The
@@ -171,9 +172,10 @@ class zynthian_widget_vz_riban(zynthian_widget_base.zynthian_widget_base):
             self.bar + self.ext + [self.edit_box]
         self.graph_title = cv.create_text(0, 0, anchor=tkinter.CENTER, text="", fill=zynthian_gui_config.color_hl,
                                           state=tkinter.HIDDEN)
-        # the envelope's playhead (env_pos): made once, moved only when the position changes
+        # the envelope's playheads (env_pos_1..8): a dot per voice, made once, moved only when its position changes
         self.env_geo = None                     # the envelope as drawn: segments, sustain, end (draw_env)
-        self.pos_dot = cv.create_oval(0, 0, 0, 0, fill=HEARD, width=0, state=tkinter.HIDDEN)
+        self.pos_dots = [cv.create_oval(0, 0, 0, 0, fill=HEARD, outline=zynthian_gui_config.color_bg, width=1,
+                                        state=tkinter.HIDDEN, tags="envpos") for _ in range(16)]
         self.graph = None                       # the graph showing ("env", "kf", "vel", "kfr"), or None: the diagram
         self.last = {}
         self.nodes = []                         # the graph's nodes as drawn: (x, y, info) (see on_press)
@@ -448,35 +450,45 @@ class zynthian_widget_vz_riban(zynthian_widget_base.zynthian_widget_base):
         self.text(x1, y0, f"END {end}" + ("   v: VEL RATE" if vrate else ""), fill=dim, anchor=tkinter.NE)
 
     def update_env_pos(self, mon):
-        """The envelope's playhead: where the newest note is on the envelope drawn (env_pos, packed as
-        vz_slot.inc slot_env_pos: bit 19 a note, 15-18 the module, 13-14 the phase, 10-12 the step, 0-9 how far)"""
+        """The envelope's playheads: where each note is on the envelope drawn (env_target: the module; env_pos_1..8:
+        two voices each, 12 bits a voice as vz_slot.inc slot_env_pos packs them: 0 none, else bits 10-11 the phase,
+        7-9 the step, 0-6 how far through it)"""
         cv = self.widget_canvas
-        pos = int(mon.get("env_pos", 0) or 0)
         try:
             target = int(self.processor.controllers_dict["module"].value)
         except Exception:
             target = -1
         geo = self.env_geo if self.graph == "env" else None
-        if not geo or not pos >> 19 & 1 or (pos >> 15 & 15) != target or (pos >> 10 & 7) >= len(geo["segs"]):
-            pos = 0
-        if self.last.get("env_pos") == pos:
+        fields = [0] * 16
+        if geo and int(mon.get("env_target", -1) or 0) == target:
+            for k in range(8):
+                x = int(mon.get(f"env_pos_{k + 1}", 0) or 0)
+                fields[2 * k], fields[2 * k + 1] = x & 0xFFF, x >> 12 & 0xFFF
+        last = self.last.get("env_pos")
+        if last is None:
+            cv.tag_raise("envpos")              # (the graph was drawn again: the dots on top)
+            last = [None] * 16
+        elif last == fields:
             return
-        self.last["env_pos"] = pos
-        if not pos:
-            cv.itemconfigure(self.pos_dot, state=tkinter.HIDDEN)
-            return
-        phase, step, f = pos >> 13 & 3, pos >> 10 & 7, (pos & 1023) / 1023
-        gx0, gy0, gx1, gy1 = geo["segs"][step]
-        x, y = gx0 + (gx1 - gx0) * f, gy0 + (gy1 - gy0) * f
-        if phase == 1 and step + 1 == geo["sus"] and geo["hold_x"] is not None:   # sustained: in the hold
-            x = (gx1 + geo["hold_x"]) / 2
-        elif phase == 3:                        # the release's fade after the end: down from the end step
-            x = geo["hold_x"] if geo["sus"] == len(geo["segs"]) and geo["hold_x"] is not None else gx1
-            y = gy1 + (geo["zero_y"] - gy1) * f
-        r = geo["r"]
-        cv.coords(self.pos_dot, x - r, y - r, x + r, y + r)
-        cv.itemconfigure(self.pos_dot, state=tkinter.NORMAL)
-        cv.tag_raise(self.pos_dot)
+        self.last["env_pos"] = fields
+        for n, pos in enumerate(fields):
+            if pos == last[n]:
+                continue
+            dot = self.pos_dots[n]
+            phase, step, f = pos >> 10 & 3, pos >> 7 & 7, (pos & 127) / 127
+            if not pos or step >= len(geo["segs"]):
+                cv.itemconfigure(dot, state=tkinter.HIDDEN)
+                continue
+            gx0, gy0, gx1, gy1 = geo["segs"][step]
+            x, y = gx0 + (gx1 - gx0) * f, gy0 + (gy1 - gy0) * f
+            if phase == 1 and step + 1 == geo["sus"] and geo["hold_x"] is not None:   # sustained: in the hold
+                x = (gx1 + geo["hold_x"]) / 2
+            elif phase == 3:                    # the release's fade after the end: down from the end step
+                x = geo["hold_x"] if geo["sus"] == len(geo["segs"]) and geo["hold_x"] is not None else gx1
+                y = gy1 + (geo["zero_y"] - gy1) * f
+            r = geo["r"]
+            cv.coords(dot, x - r, y - r, x + r, y + r)
+            cv.itemconfigure(dot, state=tkinter.NORMAL)
 
     def draw_kf(self, mon, kind, marks):
         """A key follow curve: 6 points (key, level or rate) across the keyboard, flat outside them"""

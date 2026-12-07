@@ -121,7 +121,8 @@ ports can't), and the modules' live levels. Integers packed so a float carries t
 | `m1_env` .. `m8_env` | 0 .. 1 | each module's envelope level now, the loudest of the notes sounding (linear, in 3 dB steps: 10^(-3k/20), k 0..16; below -48 dB 0) |
 | `layout` | 0 .. 524287 | bits 0-7: line A..D modes (2 bits each: 0 MIX, 1 PHASE, 2 RING); 8-10: EXT A→B, B→C, C→D; 11-18: module 1..8 on |
 | `name_1` .. `name_4` | 0 .. 2097151 | the voice name, 3 characters each (7 bits a character, the first in the top bits) |
-| `env_pos` | 0 .. 1048575 | the graphs' playhead: where the newest note (held notes first) is in the envelope of the module `module` selects (PITCH: the pitch envelope). 0: none (no note, the module off); else bit 19 set, bits 15-18 the module (0..8), 13-14 the phase (0 a step, 1 sustained, 2 held at the end, 3 the release's fade after the end), 10-12 the step (0..7), 0-9 how far through it (0..1023, by level: the point on the step's drawn line at the level now) |
+| `env_target` | 0 .. 8 | the module the positions below are for: the `module` control's when they were taken (a GUI draws them only on that module's envelope) |
+| `env_pos_1` .. `env_pos_8` | 0 .. 16777215 | the graphs' playheads: where each note of part 1 is in the envelope of `env_target` (PITCH: the pitch envelope). Two voices a port, voice 2k-1 in bits 0-11 and 2k in bits 12-23 (a voice keeps its field while its note lasts). A field: 0 no note (or the module off); else bits 10-11 the phase (0 a step, 1 sustained, 2 held at the end, 3 the release's fade after the end), 7-9 the step (0..7), 0-6 how far through it (0..127, by level: the point on the step's drawn line at the level now; a note at the very start of step 1 says 1) |
 
 ## DSP — DONE (tests pass locally and on zynthian-v5; plays there at -18 dBFS)
 - The firmware's engine (`vz_engine.h`) as it is, at 44.1 kHz, with the firmware's NORMAL-mode play: voice
@@ -173,10 +174,10 @@ step (across: its rate, the step's width; up / down: its level) or a key follow'
 its neighbours'; up / down: its level or rate). The knobs are set as turning them would (`zctrl.set_value`: the engine
 sends `<sym>_set`); the graph shows the value set until the output catches up (1 s at most after the release), and an
 envelope keeps its scale while a step is dragged. A knob with no range for the module (a nudge trigger) is not set.
-The envelope's playhead (`env_pos`): a dot on the line where the newest note is
-(in the sustain's hold while held; on the release's fade, down from the end step); hidden with no note, and for
-another module. A canvas item made once, moved only when `env_pos` changes (at most 15 times a second, never while
-a note is held at the sustain or no note sounds).
+The envelope's playheads (`env_target`, `env_pos_1` .. `_8`): a dot on the line for each note sounding, where it is
+(in the sustain's hold while held; on the release's fade, down from the end step); none for another module. 16
+canvas items made once; a dot is moved only when its note's position changes (at most 15 times a second; never while
+its note is held at the sustain).
 
 ## Native GUI (X11, Cairo) — DONE (drawn offline by tests/gui_shot.cpp, its keys checked there; issue #7)
 A panel that works as the VZ-1's (and as the firmware's UI, docs/PANEL.md), 960 x 520, scaled to the window: a
@@ -193,7 +194,7 @@ backlit LCD (the VZ-1's yellow-green, large monospaced text) and its keys:
   sustain held, the end), a key follow curve (KF LEVEL, KF RATE), a velocity curve and what the sensitivity does
   (an envelope's steps and a key follow's points can be dragged with the mouse: across the rate or the key, kept
   between its neighbours'; up / down the level; the cursor goes to what changed; the envelope keeps its scale until
-  the release; the newest note's place in the envelope as a playhead, from `env_pos`)
+  the release; every note's place in the envelope as a dot, from `env_pos_1` .. `_8`)
 - **FUNCTION** ◀ ▶ the function, **CURSOR** ▲ ▼ the parameter (or a click on its row), **VALUE** the dial (drag up /
   down, Shift slower; or scroll, Ctrl 10 at a time; scrolling over the LCD too) and - / +
 - the module keys **M1..M8**, **PITCH** (MENU 2: **P1..P8**, the part): the module the per-module functions edit (a
@@ -203,7 +204,7 @@ The per-module values are the module editor's (`module`, `<sym>_set`, `<sym>_val
 through the ports zynthian uses, so both stay in step ("--": nothing to set there, as a fixed pitch's FINE).
 Light on the host: all but the level bars and the notes is drawn once into a surface (on the X server) and redrawn
 only when a value, the page or the size changes; the bars are drawn on top at most 15 times a second, only when one
-changed, and so is the envelope's playhead (from the steps' lines as last drawn); nothing is drawn while the window is not on screen (zynthian keeps jalv.gtk3's window hidden until asked;
+changed, and so are the envelope's playheads (from the steps' lines as last drawn); nothing is drawn while the window is not on screen (zynthian keeps jalv.gtk3's window hidden until asked;
 it is checked twice a second).
 
 ## Help page — DONE (tested on zynthian-v5)

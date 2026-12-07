@@ -191,31 +191,18 @@ static void slot_levels(float *lvl)             /* part 1's modules' envelopes n
     for (m = 0; m < 8u; m++) lvl[m] = top[m] >= 32767 ? 1.0f : (float)top[m] * (1.0f / 32767.0f);
 }
 
-/* where an envelope of part 1's newest note is (the held notes first), for the graphs' playhead: target 0..7 a
- * module's, 8 the pitch's. 0: none (no note, the module off); else bit 19 set, the target (bits 15-18), the phase
- * (13-14: 0 a step, 1 sustained, 2 held at the end, 3 the release's fade after the end, from the end step's level),
- * the step (10-12) and how far through it (0-9: 0..1023). How far is by level, not time: the point on the step's
- * drawn line that has the level now (so a release that starts mid-step shows where its level meets the line). */
-static uint32_t slot_env_pos(uint32_t target)
+/* where each of part 1's notes is in an envelope, for the graphs' playheads: target 0..7 a module's, 8 the pitch's.
+ * pos[k] holds voices 2k (bits 0-11) and 2k+1 (bits 12-23), so a float carries it exactly; a voice keeps its field
+ * while its note lasts. A field: 0 no note (or the module off); else the phase (bits 10-11: 0 a step, 1 sustained,
+ * 2 held at the end, 3 the release's fade after the end, from the end step's level), the step (7-9) and how far
+ * through it (0-6: 0..127; a note at the very start of step 1 says 1, so that it is not 0). How far is by level,
+ * not time: the point on the step's drawn line that has the level now (a release that starts mid-step shows where
+ * its level meets the line). */
+static uint32_t slot_env_field(const vz_env_t *e, const vz_envdata_t *d, int dca)
 {
-    const vz_voice_t *v = 0;
-    const vz_envdata_t *d;
-    const vz_env_t *e;
-    uint32_t i, phase = 0, step;
-    int dca = target < 8u;
-    int64_t from, to, frac = 1023;
-    if (target > 8u || !slot_pt[0].loaded) return 0;
-    for (i = 0; i < VZ_NVOICE; i++) {
-        const vz_voice_t *x = &vz_voice[i];
-        if (!x->active || x->part != 0u) continue;
-        if (!v || x->gate > v->gate || (x->gate == v->gate && x->age > v->age)) v = x;
-    }
-    if (!v) return 0;
-    if (dca && !vz_part[0].patch->m[target].on) return 0;
-    d = dca ? &vz_part[0].patch->m[target].env : &vz_part[0].patch->penv;
-    e = dca ? &v->env[target] : &v->penv;
+    uint32_t phase = 0, step = e->step;
+    int64_t from, to, frac = 127;
 #define SLOT_LV(s) (dca ? (int64_t)d->lvl[s] << 16 : ((int64_t)d->lvl[s] - 64) << 16)
-    step = e->step;
     switch (e->state) {
     case ENV_OFF: return 0;
     case ENV_SUS: phase = 1; break;
@@ -229,13 +216,29 @@ static uint32_t slot_env_pos(uint32_t target)
             from = step ? SLOT_LV(step - 1u) : 0; to = e->tgt;
         }
         if (to != from) {
-            frac = ((int64_t)e->lvl - from) * 1023 / (to - from);
-            frac = frac < 0 ? 0 : frac > 1023 ? 1023 : frac;
+            frac = ((int64_t)e->lvl - from) * 127 / (to - from);
+            frac = frac < 0 ? 0 : frac > 127 ? 127 : frac;
         }
         break;
     }
 #undef SLOT_LV
-    return 1u << 19 | target << 15 | phase << 13 | (step & 7u) << 10 | (uint32_t)frac;
+    if (!phase && !step && !frac) frac = 1;
+    return phase << 10 | (step & 7u) << 7 | (uint32_t)frac;
+}
+
+static void slot_env_pos(uint32_t target, uint32_t *pos)
+{
+    uint32_t i;
+    int dca = target < 8u;
+    const vz_envdata_t *d;
+    for (i = 0; i < VZ_NVOICE / 2u; i++) pos[i] = 0;
+    if (target > 8u || !slot_pt[0].loaded || (dca && !vz_part[0].patch->m[target].on)) return;
+    d = dca ? &vz_part[0].patch->m[target].env : &vz_part[0].patch->penv;
+    for (i = 0; i < VZ_NVOICE; i++) {
+        const vz_voice_t *v = &vz_voice[i];
+        if (!v->active || v->part != 0u) continue;
+        pos[i / 2u] |= slot_env_field(dca ? &v->env[target] : &v->penv, d, dca) << (i & 1u ? 12 : 0);
+    }
 }
 
 static void slot_render(float *out)            /* VZ_BLOCK frames, mono, with the firmware's soft knee */

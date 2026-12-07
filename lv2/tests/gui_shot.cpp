@@ -77,12 +77,17 @@ int main(int argc, char** argv)
     v.press(VZView::kKeyDisplay);
     ok &= shot(v, base + "-graph.png", w, h);
     VZView g = v;                      // (the graph drags' checks, below, from here)
-    // the playhead (env_pos): M2's newest note 40% through step 2, then held at the sustain (step 3)
-    v.fValues[kParamEnvPos] = static_cast<float>(1u << 19 | 1u << 15 | 0u << 13 | 1u << 10 | 409u);
+    // the playheads (env_target, env_pos_1..8): M2's notes in the attack, step 2, held at the sustain (two),
+    // released in step 4, and fading after the end
+    auto field = [](uint32_t phase, uint32_t step, uint32_t frac) { return phase << 10 | step << 7 | frac; };
+    v.fValues[kParamEnvTarget] = 1;
+    v.fValues[kParamEnvPos1] = static_cast<float>(field(0, 0, 76) | field(0, 1, 51) << 12);
+    v.fValues[kParamEnvPos2] = static_cast<float>(field(1, 2, 127) << 12);
+    v.fValues[kParamEnvPos3] = static_cast<float>(field(1, 2, 127));
+    v.fValues[kParamEnvPos4] = static_cast<float>(field(0, 3, 64));
+    v.fValues[kParamEnvPos5] = static_cast<float>(field(3, 4, 64) << 12);
     ok &= shot(v, base + "-graph-pos.png", w, h);
-    v.fValues[kParamEnvPos] = static_cast<float>(1u << 19 | 1u << 15 | 1u << 13 | 2u << 10 | 1023u);
-    ok &= shot(v, base + "-graph-sus.png", w, h);
-    v.fValues[kParamEnvPos] = 0;
+    for (uint32_t k = 0; k < 8; ++k) v.fValues[kParamEnvPos1 + k] = 0;
     v.fFn[1] = 12;                     // DCA VEL LEVEL
     v.fValues[vze::valOut(kParamVelCurve - kParamModLevel)] = 3;
     v.fValues[vze::valOut(kParamVelSens - kParamModLevel)] = 24;

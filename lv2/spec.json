@@ -3849,10 +3849,90 @@
       ]
     },
     {
-      "symbol": "env_pos",
-      "name": "Envelope position",
+      "symbol": "env_target",
+      "name": "Envelope positions' module",
       "min": 0,
-      "max": 1048575,
+      "max": 8,
+      "def": 0,
+      "hints": [
+        "integer"
+      ]
+    },
+    {
+      "symbol": "env_pos_1",
+      "name": "Envelope positions 1-2",
+      "min": 0,
+      "max": 16777215,
+      "def": 0,
+      "hints": [
+        "integer"
+      ]
+    },
+    {
+      "symbol": "env_pos_2",
+      "name": "Envelope positions 3-4",
+      "min": 0,
+      "max": 16777215,
+      "def": 0,
+      "hints": [
+        "integer"
+      ]
+    },
+    {
+      "symbol": "env_pos_3",
+      "name": "Envelope positions 5-6",
+      "min": 0,
+      "max": 16777215,
+      "def": 0,
+      "hints": [
+        "integer"
+      ]
+    },
+    {
+      "symbol": "env_pos_4",
+      "name": "Envelope positions 7-8",
+      "min": 0,
+      "max": 16777215,
+      "def": 0,
+      "hints": [
+        "integer"
+      ]
+    },
+    {
+      "symbol": "env_pos_5",
+      "name": "Envelope positions 9-10",
+      "min": 0,
+      "max": 16777215,
+      "def": 0,
+      "hints": [
+        "integer"
+      ]
+    },
+    {
+      "symbol": "env_pos_6",
+      "name": "Envelope positions 11-12",
+      "min": 0,
+      "max": 16777215,
+      "def": 0,
+      "hints": [
+        "integer"
+      ]
+    },
+    {
+      "symbol": "env_pos_7",
+      "name": "Envelope positions 13-14",
+      "min": 0,
+      "max": 16777215,
+      "def": 0,
+      "hints": [
+        "integer"
+      ]
+    },
+    {
+      "symbol": "env_pos_8",
+      "name": "Envelope positions 15-16",
+      "min": 0,
+      "max": 16777215,
       "def": 0,
       "hints": [
         "integer"

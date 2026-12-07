@@ -213,7 +213,7 @@ private:
 
     static bool isMeter(const uint32_t index)
     {
-        return (index >= kParamNotes && index <= kParamM8Env) || index == kParamEnvPos;
+        return (index >= kParamNotes && index <= kParamM8Env) || (index >= kParamEnvTarget && index <= kParamEnvPos8);
     }
 
     static double seconds()
