@@ -36,6 +36,7 @@ static void slot_load_part(uint32_t k, const uint8_t *voice)   /* sounding notes
     if (k >= VZ_NPART) return;
     vz_decode(&slot_patch[k], voice);
     vz_part[k].patch = &slot_patch[k];
+    vz_patch_changed(k);                        /* (their envelopes follow it: vz_engine.h env_retarget) */
     slot_pt[k].loaded = 1;
 }
 
@@ -208,7 +209,7 @@ static uint32_t slot_env_field(const vz_env_t *e, const vz_envdata_t *d, int dca
     case ENV_SUS: phase = 1; break;
     case ENV_HOLD: phase = 2; break;
     default:
-        if (e->tgt != SLOT_LV(step)) {          /* env_release's fade: from the end step down to 0 */
+        if (e->state == ENV_FADE) {             /* env_release's fade: from the end step down to 0 */
             phase = 3;
             step = (uint32_t)d->end;
             from = SLOT_LV(step); to = 0;

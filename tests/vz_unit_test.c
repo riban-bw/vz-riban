@@ -80,6 +80,56 @@ int main(void)
     reset(); vz_note_on(&vz_voice[0], 0, 69, 127, (int32_t)0x80000000); run(22050); int32_t p1 = peak(10000, 4000);
     CHECK(p1 * 50 < p0 && p1 * 100 > p0, "depth 49: %d vs %d", p1, p0);
 
+    /* an edit under a sounding note: its envelope follows the new shape (vz_patch_changed, env_retarget).
+     * M1: one step, no sustain, ending at 99: held there for ever */
+    memcpy(raw, VZ_BANK_INIT_VOICE[0], 336);
+    for (int s = 0; s < 8; s++) raw[30 + 18 * s] &= 0x7F;           /* no sustain */
+    raw[165] = (uint8_t)(raw[165] & 0x0F);                           /* end: step 1 */
+    raw[21] = 90; raw[30] = 127;                                     /* step 1: fast, to 99 */
+    vz_decode(&P, raw);
+    reset(); vz_note_on(&vz_voice[0], 0, 69, 127, (int32_t)0x80000000); run(22050);
+    int32_t held = peak(18000, 4000);
+    CHECK(held > 3500 && vz_voice[0].env[0].state == ENV_HOLD, "end at 99, key held: held at the end (%d)", held);
+    raw[30] = 0; vz_decode(&P, raw); vz_patch_changed(0);              /* the end now at 0 */
+    run(44100);
+    CHECK(peak(40000, 4000) == 0 && vz_voice[0].env[0].lvl == 0, "  the end set to 0: decays to 0, key still held (%d)", peak(40000, 4000));
+    raw[30] = 127; vz_decode(&P, raw); vz_patch_changed(0);            /* and back to 99 */
+    run(44100);
+    CHECK(peak(40000, 4000) > 3500, "  and back to 99: up again (%d)", peak(40000, 4000));
+    /* released before the end is reached (a slow step 1): goes on to the end and is held there, released, for ever */
+    raw[21] = 50; vz_decode(&P, raw);
+    reset(); vz_note_on(&vz_voice[0], 0, 69, 127, (int32_t)0x80000000); run(2560);
+    vz_note_off(&vz_voice[0]); run(44100); run(44100);
+    CHECK(vz_voice[0].active && peak(40000, 4000) > 3500, "released mid-step, end at 99: still sounding 2 s on (%d)", peak(40000, 4000));
+    raw[21] = 90; raw[30] = 0; vz_decode(&P, raw); vz_patch_changed(0);
+    run(44100);
+    CHECK(!vz_voice[0].active && peak(40000, 4000) == 0, "  the end set to 0: decays and the voice is freed (%d)", peak(40000, 4000));
+    /* the end moved on to a step 2 at 0: goes on to it */
+    raw[21] = 90; raw[30] = 127; raw[165] = (uint8_t)(raw[165] & 0x0F); vz_decode(&P, raw);
+    reset(); vz_note_on(&vz_voice[0], 0, 69, 127, (int32_t)0x80000000); run(22050);
+    raw[21 + 18] = 90; raw[30 + 18] = 0; raw[165] = (uint8_t)((raw[165] & 0x0F) | 1 << 4); vz_decode(&P, raw); vz_patch_changed(0);
+    run(44100);
+    CHECK(peak(40000, 4000) == 0 && vz_voice[0].env[0].step == 1, "  the end moved to a step 2 at 0: goes there (%d)", peak(40000, 4000));
+    /* unchanged: the patch decoded again changes nothing, sample for sample (INIT: sustained, then released) */
+    {
+        static int32_t a[2 * 44544];
+        memcpy(raw, VZ_BANK_INIT_VOICE[0], 336); vz_decode(&P, raw);
+        for (int pass = 0; pass < 2; pass++) {
+            reset(); vz_note_on(&vz_voice[0], 0, 69, 100, (int32_t)0x80000000);
+            vz_note_on(&vz_voice[1], 0, 72, 60, (int32_t)0x80000000);
+            run(10240);                                              /* (attack, into the sustain) */
+            if (pass) vz_patch_changed(0);
+            run(10240);
+            vz_note_off(&vz_voice[0]);
+            if (pass) vz_patch_changed(0);
+            run(256);
+            if (pass) vz_patch_changed(0);                          /* (mid-release) */
+            run(44100);
+            if (!pass) memcpy(a, buf, sizeof a);
+        }
+        CHECK(!memcmp(a, buf, sizeof a), "the same patch again: the sound is unchanged, sample for sample");
+    }
+
     printf(fails ? "%d FAILED\n" : "vz_unit_test: all passed\n", fails);
     return fails != 0;
 }

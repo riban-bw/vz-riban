@@ -502,6 +502,30 @@ int main(int argc, char** argv)
         CHECK(notes(fields()).empty(), "  all ended: none (%s)", desc(notes(fields()), a));
     }
 
+    {   // an edit under a sounding note: its envelope follows the new shape (vz_engine.h env_retarget)
+        Host h(44100);
+        h.set("module", 0); h.run();   // M1: one step to 99, no sustain, the end there: held for ever
+        fire(h, "env_sustain", 0); fire(h, "env_end", 1); fire(h, "env_rate_1", 90); fire(h, "env_level_1", 99);
+        h.play(0.5, {note(1, 69, 100)});
+        const float held = h.get("m1_env");
+        CHECK(held > 0.5f, "envelope edit: end at 99, key held: held there (%.3f)", held);
+        fire(h, "env_level_1", 0);
+        h.play(1.0);
+        CHECK(h.get("m1_env") == 0.0f && h.get("notes") == 1, "  the end set to 0: decays to 0, key still held (%.3f)", h.get("m1_env"));
+        fire(h, "env_level_1", 99);
+        h.play(0.5);
+        CHECK(h.get("m1_env") > 0.5f, "  and back to 99: up again (%.3f)", h.get("m1_env"));
+        fire(h, "env_rate_1", 50);   // a slow step: released before the end, then held there for ever
+        h.play(1.0, {note(0, 69, 0)});
+        h.play(0.05, {note(1, 72, 100)});
+        h.play(0.05, {note(0, 72, 0)});
+        h.play(3.0);
+        CHECK(h.get("notes") == 1 && h.get("m1_env") > 0.5f, "  released mid-step: still sounding 3 s on (%.3f)", h.get("m1_env"));
+        fire(h, "env_rate_1", 90); fire(h, "env_level_1", 0);
+        h.play(1.0);
+        CHECK(h.get("notes") == 0 && h.get("m1_env") == 0.0f, "  the end set to 0: decays and ends (%g notes)", h.get("notes"));
+    }
+
     {   // the module editor: Module selects M1..M8 or PITCH; each knob's outputs say its value and range there
         // (zynthian's dynamic range: _val, _min, _max), <sym>_set sets it, <sym> nudges it
         Host h(44100);

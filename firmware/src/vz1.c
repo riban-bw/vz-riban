@@ -119,6 +119,7 @@ static void work_take(uint32_t k, uint32_t bank, uint32_t num)
 static void patch_decode(uint32_t k)            /* after an edit, a COMPARE, a load */
 {
     vz_decode(&patch[k], compare ? keep[k] : work[k]);
+    vz_patch_changed(k);                        /* sounding notes' envelopes follow it */
 }
 
 static int in_zone(uint32_t zone, uint32_t note)

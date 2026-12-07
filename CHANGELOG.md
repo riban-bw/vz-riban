@@ -8,6 +8,10 @@ below whose heading is the version. Identity: FM-1_95Y for release 0.Y. Dinghy's
 
 ## Unreleased
 
+- An envelope edited while a note sounds now follows the new shape. Before, a note held at its sustain or at the
+  end kept the old level until it ended (and an envelope whose end is not 0 holds it for ever, released or not), so
+  setting the end to 0 did not silence it. Now it moves from where it is to the new level at the step's rate, or on
+  to a later end step. Unedited voices sound exactly as before.
 - Renamed VZ-riban (it was VZ-1): the packages `vz-riban*.fwsc`, the core `VZ-riban.fm1core` (core id
   `VZ-riban`, so FM1Player keeps its flash in `~/.fm1player/VZ-riban/`), and the name on the screens.
 - 128 original voices in two memories, `assets/banks/VZ-riban-1.syx` and `-2.syx`: 16 banks of 8 (pianos,
