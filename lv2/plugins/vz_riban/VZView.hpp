@@ -87,6 +87,12 @@ struct VZView
     Node fNodes[8] = {};
     uint32_t fNodeCount = 0;
     int fDragNode = -1;                  // the node dragged, -1: none
+    // the envelope as last drawn, for its playhead (drawDynamic): each step's line, the sustain's hold, the end
+    struct Seg { double x0, y0, x1, y1; };
+    Seg fEnvSeg[8] = {};
+    bool fEnvShown = false;              // the LCD shows an envelope graph
+    int fEnvSus = 0, fEnvEnd = 0;        // (1-based; sustain 0: none)
+    double fEnvHoldX = 0, fEnvZeroY = 0; // the hold's end; the level 0's y (the release fade goes there)
     double fDragUnits = 0;               // an envelope's width in units while a step is dragged (its scale holds)
 
     // ---------------------------------------------------------------------------------------------------------------
@@ -638,7 +644,33 @@ struct VZView
                 cairo_rectangle(cr, t.x, t.y + t.h - t.h * frac, t.w, t.h * frac);
                 cairo_fill(cr);
             }
+        drawEnvPos(cr);
         cairo_restore(cr);
+    }
+
+    // the envelope's playhead: where the newest note is on the graph (env_pos, vz_slot.inc slot_env_pos)
+    void drawEnvPos(cairo_t* cr)
+    {
+        const uint32_t pos = static_cast<uint32_t>(fValues[kParamEnvPos]);
+        if (!fEnvShown || !(pos >> 19 & 1) || (pos >> 15 & 15) != static_cast<uint32_t>(fValues[kParamModule]))
+            return;
+        const uint32_t phase = pos >> 13 & 3;
+        const int step = static_cast<int>(pos >> 10 & 7);
+        const double f = (pos & 1023) / 1023.0;
+        if (step >= fEnvEnd)
+            return;
+        const Seg& g = fEnvSeg[step];
+        double x = g.x0 + (g.x1 - g.x0) * f, y = g.y0 + (g.y1 - g.y0) * f;
+        if (phase == 1 && step + 1 == fEnvSus)       // sustained: at the hold's middle
+            x = (g.x1 + fEnvHoldX) / 2;
+        else if (phase == 3)                         // the fade after the end: down from the end step
+        {
+            x = fEnvSus == fEnvEnd ? fEnvHoldX : g.x1;   // (a sustain at the end: after its hold)
+            y = g.y1 + (fEnvZeroY - g.y1) * f;
+        }
+        cairo_set_source_rgb(cr, 0.98, 0.62, 0.2);
+        cairo_arc(cr, x, y, 6, 0, 6.283185307179586);
+        cairo_fill(cr);
     }
 
     Rect barTrack(const uint32_t m) const
@@ -715,6 +747,7 @@ struct VZView
         cairo_line_to(cr, kScrX + kScrW - 6, kScrY + 36);
         cairo_stroke(cr);
 
+        fEnvShown = false;
         if (fPage == kPlay)
             drawPlay(cr, mode);
         else if (fGraphic && curFn().graph != kGraphNone)
@@ -939,6 +972,7 @@ struct VZView
             cairo_rectangle(cr, nx - r, ny - r, 2 * r, 2 * r);
             cairo_fill(cr);
             fNodes[fNodeCount++] = {nx, ny, px};
+            fEnvSeg[st] = {px, py, nx, ny};
             std::snprintf(s, sizeof s, "%d", st + 1);
             mono(cr, s, (px + nx) / 2, y1 + 18, 14, 0);
             px = nx;
@@ -954,8 +988,13 @@ struct VZView
                 cairo_set_dash(cr, nullptr, 0, 0);
                 mono(cr, "SUS", px + hold * sx / 2, py - 8, 13, 0);
                 px += hold * sx;
+                fEnvHoldX = px;
             }
         }
+        fEnvShown = true;
+        fEnvSus = sus >= 1 && sus <= end ? sus : 0;
+        fEnvEnd = end;
+        fEnvZeroY = ly(0);
         std::snprintf(s, sizeof s, "END %d", end);
         mono(cr, s, x1, y0 - 6, 14, 1);
     }

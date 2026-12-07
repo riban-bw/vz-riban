@@ -364,6 +364,7 @@ enum ParamId : uint32_t {
     kParamKfrRate6Val = 350,  // output
     kParamKfrRate6Min = 351,  // output
     kParamKfrRate6Max = 352,  // output
+    kParamEnvPos = 353,  // output
     kParamCount
 };
 
@@ -947,6 +948,7 @@ static const ParamDef kParams[kParamCount] = {
     { "kfr_rate_6_val", "Rate KF 6 value", "", -128.0f, 255.0f, 0.0f, kParameterIsAutomatable | kParameterIsInteger | kParameterIsOutput, -1, nullptr, 0, kParameterDesignationNull },
     { "kfr_rate_6_min", "Rate KF 6 min", "", -128.0f, 255.0f, 0.0f, kParameterIsAutomatable | kParameterIsInteger | kParameterIsOutput, -1, nullptr, 0, kParameterDesignationNull },
     { "kfr_rate_6_max", "Rate KF 6 max", "", -128.0f, 255.0f, 0.0f, kParameterIsAutomatable | kParameterIsInteger | kParameterIsOutput, -1, nullptr, 0, kParameterDesignationNull },
+    { "env_pos", "Envelope position", "", 0.0f, 1048575.0f, 0.0f, kParameterIsAutomatable | kParameterIsInteger | kParameterIsOutput, -1, nullptr, 0, kParameterDesignationNull },
 };
 
 // Bypass parameter (kParamCount if none): Plugin.cpp crossfades to the dry input while bypassed

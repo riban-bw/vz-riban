@@ -191,7 +191,54 @@ static void slot_levels(float *lvl)             /* part 1's modules' envelopes n
     for (m = 0; m < 8u; m++) lvl[m] = top[m] >= 32767 ? 1.0f : (float)top[m] * (1.0f / 32767.0f);
 }
 
-static void slot_render(float *out)             /* VZ_BLOCK frames, mono, with the firmware's soft knee */
+/* where an envelope of part 1's newest note is (the held notes first), for the graphs' playhead: target 0..7 a
+ * module's, 8 the pitch's. 0: none (no note, the module off); else bit 19 set, the target (bits 15-18), the phase
+ * (13-14: 0 a step, 1 sustained, 2 held at the end, 3 the release's fade after the end, from the end step's level),
+ * the step (10-12) and how far through it (0-9: 0..1023). How far is by level, not time: the point on the step's
+ * drawn line that has the level now (so a release that starts mid-step shows where its level meets the line). */
+static uint32_t slot_env_pos(uint32_t target)
+{
+    const vz_voice_t *v = 0;
+    const vz_envdata_t *d;
+    const vz_env_t *e;
+    uint32_t i, phase = 0, step;
+    int dca = target < 8u;
+    int64_t from, to, frac = 1023;
+    if (target > 8u || !slot_pt[0].loaded) return 0;
+    for (i = 0; i < VZ_NVOICE; i++) {
+        const vz_voice_t *x = &vz_voice[i];
+        if (!x->active || x->part != 0u) continue;
+        if (!v || x->gate > v->gate || (x->gate == v->gate && x->age > v->age)) v = x;
+    }
+    if (!v) return 0;
+    if (dca && !vz_part[0].patch->m[target].on) return 0;
+    d = dca ? &vz_part[0].patch->m[target].env : &vz_part[0].patch->penv;
+    e = dca ? &v->env[target] : &v->penv;
+#define SLOT_LV(s) (dca ? (int64_t)d->lvl[s] << 16 : ((int64_t)d->lvl[s] - 64) << 16)
+    step = e->step;
+    switch (e->state) {
+    case ENV_OFF: return 0;
+    case ENV_SUS: phase = 1; break;
+    case ENV_HOLD: phase = 2; break;
+    default:
+        if (e->tgt != SLOT_LV(step)) {          /* env_release's fade: from the end step down to 0 */
+            phase = 3;
+            step = (uint32_t)d->end;
+            from = SLOT_LV(step); to = 0;
+        } else {
+            from = step ? SLOT_LV(step - 1u) : 0; to = e->tgt;
+        }
+        if (to != from) {
+            frac = ((int64_t)e->lvl - from) * 1023 / (to - from);
+            frac = frac < 0 ? 0 : frac > 1023 ? 1023 : frac;
+        }
+        break;
+    }
+#undef SLOT_LV
+    return 1u << 19 | target << 15 | phase << 13 | (step & 7u) << 10 | (uint32_t)frac;
+}
+
+static void slot_render(float *out)            /* VZ_BLOCK frames, mono, with the firmware's soft knee */
 {
     int32_t mix[2u * VZ_BLOCK];
     uint32_t i;
@@ -206,4 +253,4 @@ static void slot_render(float *out)             /* VZ_BLOCK frames, mono, with t
 
 static const VZSlotApi api = {slot_reset, slot_load, slot_load_part, slot_layout, slot_part, slot_note_on,
                               slot_note_off, slot_sustain_set, slot_bend, slot_mod, slot_all_off, slot_active,
-                              slot_levels, slot_render};
+                              slot_levels, slot_env_pos, slot_render};

@@ -333,7 +333,7 @@ int main(int argc, char** argv)
         Host h(44100);
         CHECK(h.inst != nullptr, "instantiates at 44.1 kHz");
         if (!h.inst) return 1;
-        CHECK(h.inputs == 174 && h.index.size() == 353, "119 controls + 55 hidden, 179 outputs (%zu, %zu)", h.inputs, h.index.size() - h.inputs);
+        CHECK(h.inputs == 174 && h.index.size() == 354, "119 controls + 55 hidden, 180 outputs (%zu, %zu)", h.inputs, h.index.size() - h.inputs);
         // jalv leaves notOnGUI ports out of its controls (unless -s) and ignores values sent to them: a <sym>_set
         // port zynthian fires must not be one (zynthian hides them itself)
         LilvNode* notOnGui = lilv_new_uri(gWorld, "http://lv2plug.in/ns/ext/port-props#notOnGUI");
@@ -442,6 +442,38 @@ int main(int argc, char** argv)
         h.set("level", 50);
         h.run();
         CHECK(h.get("at_sens") == 99 && h.get("at_vib_depth") == 1, "a voice control leaves the after touch settings");
+    }
+
+    {   // env_pos: where the newest note is in the edited module's envelope (vz_slot.inc slot_env_pos)
+        Host h(44100);
+        auto pos = [&h]() { return static_cast<uint32_t>(h.get("env_pos")); };
+        auto desc = [](uint32_t p, char* s) {
+            std::snprintf(s, 48, "on %u M%u phase %u step %u at %u", p >> 19 & 1, (p >> 15 & 15) + 1, p >> 13 & 3, p >> 10 & 7, p & 1023);
+            return s;
+        };
+        char a[48], b[48];
+        h.set("module", 0); h.run();   // M1: a slow attack to 99, down to 50 held, then a release to 0 (3 steps)
+        fire(h, "env_rate_1", 25); fire(h, "env_level_1", 99); fire(h, "env_rate_2", 90); fire(h, "env_level_2", 50);
+        fire(h, "env_rate_3", 60); fire(h, "env_level_3", 0); fire(h, "env_sustain", 2); fire(h, "env_end", 3);
+        h.play(0.1);
+        CHECK(pos() == 0, "env_pos: 0 with no notes (%u)", pos());
+        h.play(0.15, {note(1, 69, 100)});
+        const uint32_t p1 = pos();
+        h.play(0.15);
+        const uint32_t p2 = pos();
+        CHECK((p1 >> 19 & 1) && (p1 >> 15 & 15) == 0 && (p1 >> 13 & 3) == 0 && (p1 >> 10 & 7) == 0 && (p1 & 1023) > 0 && (p1 & 1023) < 1023,
+              "env_pos: M1 in step 1's attack (%s)", desc(p1, a));
+        CHECK((p2 >> 13 & 3) == 0 && ((p2 >> 10 & 7) > 0 || (p2 & 1023) > (p1 & 1023)), "  and on, later (%s)", desc(p2, a));
+        h.play(4.0);
+        CHECK((pos() >> 13 & 3) == 1 && (pos() >> 10 & 7) == 1, "  held at the sustain, step 2 (%s)", desc(pos(), a));
+        h.set("module", 1); h.run(); h.play(0.1);
+        CHECK(pos() == 0, "  M2 (off): 0 (%u)", pos());
+        h.set("module", 0); h.run();
+        h.play(0.05, {note(0, 69, 0)});
+        const uint32_t r = pos();
+        CHECK((r >> 19 & 1) && (r >> 13 & 3) == 0 && (r >> 10 & 7) == 2, "  released: step 3 (%s)", desc(r, a));
+        h.play(6.0);
+        CHECK(pos() == 0, "  ended: 0 (%s)", desc(pos(), b));
     }
 
     {   // the module editor: Module selects M1..M8 or PITCH; each knob's outputs say its value and range there

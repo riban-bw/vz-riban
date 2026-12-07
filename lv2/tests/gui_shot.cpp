@@ -77,6 +77,12 @@ int main(int argc, char** argv)
     v.press(VZView::kKeyDisplay);
     ok &= shot(v, base + "-graph.png", w, h);
     VZView g = v;                      // (the graph drags' checks, below, from here)
+    // the playhead (env_pos): M2's newest note 40% through step 2, then held at the sustain (step 3)
+    v.fValues[kParamEnvPos] = static_cast<float>(1u << 19 | 1u << 15 | 0u << 13 | 1u << 10 | 409u);
+    ok &= shot(v, base + "-graph-pos.png", w, h);
+    v.fValues[kParamEnvPos] = static_cast<float>(1u << 19 | 1u << 15 | 1u << 13 | 2u << 10 | 1023u);
+    ok &= shot(v, base + "-graph-sus.png", w, h);
+    v.fValues[kParamEnvPos] = 0;
     v.fFn[1] = 12;                     // DCA VEL LEVEL
     v.fValues[vze::valOut(kParamVelCurve - kParamModLevel)] = 3;
     v.fValues[vze::valOut(kParamVelSens - kParamModLevel)] = 24;

@@ -3847,6 +3847,16 @@
       "hints": [
         "integer"
       ]
+    },
+    {
+      "symbol": "env_pos",
+      "name": "Envelope position",
+      "min": 0,
+      "max": 1048575,
+      "def": 0,
+      "hints": [
+        "integer"
+      ]
     }
   ],
   "widget": {

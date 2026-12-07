@@ -337,8 +337,8 @@ protected:
     }
 
 private:
-    // the outputs: notes sounding, and each module's envelope level in kMeterStepDb steps (exact powers, so a level
-    // that moves within a step does not change the port)
+    // the outputs: notes sounding, each module's envelope level in kMeterStepDb steps (exact powers, so a level
+    // that moves within a step does not change the port), and where the edited module's envelope is
     void publishMeters()
     {
         float lvl[8];
@@ -354,6 +354,8 @@ private:
             fValues[kParamM1Env + m] = q;
         }
         fValues[kParamNotes] = static_cast<float>(fEngine->active());
+        // the graphs' playhead: the newest note's envelope of the module the editor shows (packed < 2^20: exact)
+        fValues[kParamEnvPos] = static_cast<float>(fEngine->envPos(static_cast<uint32_t>(fValues[kParamModule])));
     }
 
     void midi(const MidiEvent& e)
