@@ -17,7 +17,7 @@
 #define LCD_Y 30u
 #define LCD_H 168u
 
-enum { PG_PLAY, PG_MENU, PG_WRITE, PG_COPY, PG_INITALL };
+enum { PG_PLAY, PG_MENU, PG_WRITE, PG_COPY, PG_INITALL, PG_SEQ };
 
 enum {                                          /* the kinds of parameter */
     K_NONE,
@@ -40,6 +40,7 @@ static struct {
     uint8_t c_dest;                             /* COPY: the module (8 = INITIALIZE) */
     uint8_t sl_dir, sl_med, sl_data;            /* MENU 3-02 */
     uint8_t preset, combicopy;
+    uint8_t seq_clear;                          /* ai_comment: CLEAR PATTERN asks YES / NO */
     uint8_t oct_both, prev_keys_valid;
     uint32_t prev_keys;
     uint8_t held_note[27];
@@ -757,7 +758,7 @@ static void draw_header(void)
             q = put(q, sys.mode == MODE_MULTI ? "  AREA " : "  P"); put_u(q, ui.part + 1u, 1);
         }
     } else
-        put(s, MODE_NAME[sys.mode]);
+        put(s, ui.page == PG_SEQ ? "SEQUENCER" : MODE_NAME[sys.mode]);
     draw_text_box(4, 6, 232, &FONT_S, s, C_HEAD, 0);
     if (compare) draw_text_box(170, 6, 66, &FONT_S, "C/R", C_HEAD, 2);
     else if (edited[ui.part]) draw_text_box(170, 6, 66, &FONT_S, "EDIT", C_GREY, 2);
@@ -775,7 +776,8 @@ static void draw_footer(void)
         if (ui.page == PG_MENU && ui.menu == 1u && m == ui.mod) cv_rect(x - 2, 0, 27, 18, c), c = C_BLACK;
         cv_text(x + 2, 1, &FONT_S, s, c);
     }
-    if (ui.page == PG_MENU) cv_text(4, 22, &FONT_S, ui.menu == 1u ? "SEL CUR K1-K4 VAL PRESET MOD" : "SEL CUR K1-K4 VAL PRESET PT", C_GREY);
+    if (ui.page == PG_SEQ) cv_text(4, 22, &FONT_S, "K1 BPM K2 LEN K3 STEP K4 GATE", C_GREY);
+    else if (ui.page == PG_MENU) cv_text(4, 22, &FONT_S, ui.menu == 1u ? "SEL CUR K1-K4 VAL PRESET MOD" : "SEL CUR K1-K4 VAL PRESET PT", C_GREY);
     else if (sys.mode == MODE_COMBI) cv_text(4, 22, &FONT_S, "ALG ASSIGN SEL PATCH PRESET VC", C_GREY);
     else if (sys.mode == MODE_MULTI) cv_text(4, 22, &FONT_S, "SEL AREA K1VC K2CH K3PLY K4LV", C_GREY);
     else cv_text(4, 22, &FONT_S, "PRESET VC  ARP INT  SEQ CARD", C_GREY);
@@ -897,12 +899,155 @@ static void draw_dialog(const char *title, const char *a, const char *b, const c
     cv_blit(0, LCD_Y);
 }
 
+#if VZ_SEQ
+/* ai_comment: the sequencer page. The grid and the notes under it redraw alone as the playhead moves */
+#define SEQ_GRID_Y 80
+static void draw_seq_grid_at(int32_t y)         /* ai_comment: into the open canvas, from row y */
+{
+    const seq_pat_t *p = seq_pat();
+    uint32_t i, n, view = sq.run ? sq.step : sq.cur;
+    char s[48], *q;
+    for (i = 0; i < p->len; i++) {
+        int32_t x = 8 + (int32_t)(i % 16u) * 14 + (int32_t)(i % 16u / 4u) * 2, cy = y + (int32_t)(i / 16u) * 14;
+        uint32_t any = 0, tied = 0, k;
+        for (n = 0; n < SEQ_POLY; n++) any |= p->s[i][n].vel;
+        for (k = 0; k < i && !tied; k++)
+            for (n = 0; n < SEQ_POLY; n++) tied |= p->s[k][n].vel && k + p->s[k][n].len > i;
+        cv_rect(x, cy, 12, 12, C_LDIM);
+        if (any) cv_rect(x + 1, cy + 1, 10, 10, C_DOT);
+        else {
+            cv_rect(x + 1, cy + 1, 10, 10, C_LCD);
+            if (tied) cv_rect(x, cy + 5, 12, 2, C_DOT);
+        }
+        if (i == view) cv_rect(x + 3, cy + 3, 6, 6, any ? C_LCD : C_DOT);
+    }
+    q = put(s, "STEP "); q = put_u(q, view + 1u, 2); *q++ = ':';
+    for (n = 0; n < SEQ_POLY; n++) {
+        const seq_note_t *x = &p->s[view][n];
+        if (!x->vel || q - s > 22) continue;
+        *q++ = ' '; q = put_note(q, x->note);
+    }
+    *q = 0;
+    cv_text(8, y + 58, &FONT_S, s, C_DOT);
+}
+
+static void draw_seq_grid(void)
+{
+    sq.redraw = 0;                              /* ai_comment: first: a step during the send asks again */
+    cv_begin(240, LCD_H - SEQ_GRID_Y, C_LCD);
+    draw_seq_grid_at(0);
+    cv_blit(0, LCD_Y + SEQ_GRID_Y);
+}
+
+static void draw_seq(void)
+{
+    const seq_pat_t *p = seq_pat();
+    char s[40], *q;
+    sq.redraw = 0;
+    draw_lcd_frame();
+    q = put(s, "PATTERN "); q = put_u(q, seqs.pat + 1u, 1);
+    if (sq.next != seqs.pat) { q = put(q, " > "); put_u(q, sq.next + 1u, 1); }
+    cv_text(8, 4, &FONT_S, s, C_DOT);
+    q = put(s, sq.run ? (sq.rec ? "REC" : "PLAY") : sq.rec ? "STEP REC" : "STOP");
+    cv_text(232 - text_w(&FONT_S, s), 4, &FONT_S, s, C_DOT);
+    cv_line(4, 22, 236, 22, C_DOT);
+    if (clk_ext()) { q = put(s, "EXT "); put_u(q, (clock_bpm10() + 5u) / 10u, 1); }
+    else { q = put(s, "BPM "); put_u(q, seqs.tempo, 1); }
+    cv_text(8, 26, &FONT_S, s, C_DOT);
+    q = put(s, "LENGTH "); put_u(q, p->len, 1);
+    cv_text(128, 26, &FONT_S, s, C_DOT);
+    q = put(s, "STEP "); put(q, SEQ_DIV_NAME[p->div]);
+    cv_text(8, 44, &FONT_S, s, C_DOT);
+    q = put(s, "GATE "); q = put_u(q, p->gate, 1); put(q, "%");
+    cv_text(128, 44, &FONT_S, s, C_DOT);
+    cv_text(8, 62, &FONT_S, seqs.sync_int ? "SYNC INTERNAL" : "SYNC AUTO", C_DOT);
+    draw_seq_grid_at(SEQ_GRID_Y);
+    if (ui.seq_clear) {
+        cv_rect(10, 60, 220, 44, C_DOT);
+        cv_text(16, 64, &FONT_S, "CLEAR PATTERN?", C_LCD);
+        cv_text(16, 84, &FONT_S, "YES OR NO?", C_LCD);
+    }
+    if (fm1_ms < ui_flash_until) { cv_rect(10, LCD_H - 26, 220, 22, C_DOT); cv_text(16, LCD_H - 24, &FONT_S, ui_flash, C_LCD); }
+    cv_blit(0, LCD_Y);
+}
+
+/* ai_comment: the SEQ page's controls; b: the buttons just pressed */
+static void seq_ui(uint32_t b)
+{
+    seq_pat_t *p = seq_pat();
+    int32_t e, x;
+    if (ui.seq_clear) {
+        if (b & (1u << BTN_PLAY)) { seq_release(); seq_unskip_all(); seq_pat_clear(p); seq_changed(); sq.cur = 0; ui_message("CLEARED", 1000); }
+        if (b & (1u << BTN_PLAY | 1u << BTN_REC)) ui.seq_clear = 0;
+    } else {
+        if (b & (1u << BTN_SAVE)) ui.seq_clear = 1;
+        if (!sq.run && sq.rec) {
+            if (b & (1u << BTN_ARP)) seq_tie_or_rest(1);
+            if (b & (1u << BTN_SEQ)) seq_tie_or_rest(0);
+        }
+    }
+    sq.erase = sq.run && sq.rec && !ui.seq_clear && (fm1_in.buttons & (1u << BTN_SEQ)) != 0u;
+    if ((e = fm1_enc_take(ENC_PRESETS)) != 0) {
+        x = (int32_t)sq.next + e;
+        seq_select_pattern((uint32_t)(x < 0 ? 0 : x >= (int32_t)SEQ_NPAT ? (int32_t)SEQ_NPAT - 1 : x));
+        p = seq_pat(); ui.dirty = 1;
+    }
+    if ((e = fm1_enc_take(ENC_SELECT)) != 0) {
+        x = (int32_t)sq.cur + e;
+        sq.cur = (uint8_t)(x < 0 ? 0 : x >= p->len ? p->len - 1 : x);
+        ui.dirty = 1;
+    }
+    if ((e = fm1_enc_take(ENC_ALGORITHM)) != 0) {
+        seqs.sync_int = e < 0;
+        clock_set_sync(seqs.sync_int); seq_changed(); ui.dirty = 1;
+    }
+    if ((e = fm1_enc_take(ENC_KNOB1)) != 0) {
+        x = (int32_t)seqs.tempo + e;
+        seqs.tempo = (uint8_t)(x < 40 ? 40 : x > 240 ? 240 : x);
+        clk_tempo = seqs.tempo; seq_changed(); ui.dirty = 1;
+    }
+    if ((e = fm1_enc_take(ENC_KNOB2)) != 0) {
+        x = (int32_t)p->len + e;
+        p->len = (uint8_t)(x < 1 ? 1 : x > (int32_t)SEQ_STEPS ? (int32_t)SEQ_STEPS : x);
+        if (sq.cur >= p->len) sq.cur = (uint8_t)(p->len - 1u);
+        seq_unskip_all();
+        seq_changed(); ui.dirty = 1;
+    }
+    if ((e = fm1_enc_take(ENC_KNOB3)) != 0) {
+        x = (int32_t)p->div + e;
+        p->div = (uint8_t)(x < 0 ? 0 : x >= (int32_t)SEQ_NDIV ? (int32_t)SEQ_NDIV - 1 : x);
+        seq_changed(); ui.dirty = 1;
+    }
+    if ((e = fm1_enc_take(ENC_KNOB4)) != 0) {
+        x = (int32_t)p->gate + 5 * e;
+        p->gate = (uint8_t)(x < 10 ? 10 : x > 100 ? 100 : x);
+        seq_changed(); ui.dirty = 1;
+    }
+}
+
+/* ai_comment: PLAY and REC from the play and SEQ pages */
+static void seq_transport(uint32_t b)
+{
+    if ((ui.page != PG_PLAY && ui.page != PG_SEQ) || ui.seq_clear) return;
+    if (b & (1u << BTN_PLAY)) clock_toggle();
+    if (b & (1u << BTN_REC)) {
+        sq.rec ^= 1u;
+        memset(sq.entry, 0, sizeof sq.entry);
+        if (sq.rec && !sq.run) ui.page = PG_SEQ;    /* ai_comment: stopped: step entry, on its page */
+        sq.redraw = 1;
+    }
+}
+#endif
+
 static void draw_page(void)
 {
     char a[40], b[40], *q;
     draw_header();
     switch (ui.page) {
     case PG_PLAY: draw_play(); break;
+#if VZ_SEQ
+    case PG_SEQ: draw_seq(); break;
+#endif
     case PG_MENU: draw_menu(); break;
     case PG_WRITE:
         if (ui.w_what == 0u && (sys.mode == MODE_COMBI || sys.mode == MODE_OPMEM)) {
@@ -946,18 +1091,29 @@ static void leds(void)
     int32_t base = 53 + 12 * sys.oct;
     for (k = 0; k < VZ_NVOICE; k++) {
         const vz_voice_t *v = &vz_voice[k];
-        if (v->active && v->gate && (int32_t)v->key >= base && (int32_t)v->key < base + 27) lit |= 1u << (v->key - base);
+        int32_t key = v->key & 127;            /* ai_comment: the sequencer's notes light their keys too */
+        if (v->active && v->gate && key >= base && key < base + 27) lit |= 1u << (key - base);
     }
     if (lit != ui.lit_drawn) { for (k = 0; k < 27u; k++) fm1_led_key(KEY_LED(k), lit >> k & 1u); ui.lit_drawn = lit; }
+#if VZ_SEQ
+    fm1_led_key(BTN_HOME, ui.page == PG_PLAY || (ui.page == PG_SEQ && (fm1_ms & 512u)));
+#else
     fm1_led_key(BTN_HOME, ui.page == PG_PLAY);
+#endif
     fm1_led_key(BTN_EDIT, ui.page == PG_MENU && ui.menu == 1u);
     fm1_led_key(BTN_FX, ui.page == PG_MENU && ui.menu == 2u);
     fm1_led_key(BTN_GLO, ui.page == PG_MENU && ui.menu == 3u);
     fm1_led_key(BTN_ENV, ui.graphic);
     fm1_led_key(BTN_SAVE, ui.page == PG_WRITE || ui.page == PG_COPY);
-    fm1_led_key(BTN_ARP, ui.page != PG_MENU && (sys.mode == MODE_OPMEM ? sys.sel_op_bank : work_bank[ui.part]) == BANK_INT);
-    fm1_led_key(BTN_SEQ, ui.page != PG_MENU && (sys.mode == MODE_OPMEM ? sys.sel_op_bank : work_bank[ui.part]) == BANK_CARD);
+    fm1_led_key(BTN_ARP, ui.page != PG_MENU && ui.page != PG_SEQ && (sys.mode == MODE_OPMEM ? sys.sel_op_bank : work_bank[ui.part]) == BANK_INT);
+    fm1_led_key(BTN_SEQ, ui.page != PG_MENU && ui.page != PG_SEQ && (sys.mode == MODE_OPMEM ? sys.sel_op_bank : work_bank[ui.part]) == BANK_CARD);
+#if VZ_SEQ
+    fm1_led_key(BTN_PLAY, ui.page == PG_WRITE || ui.page == PG_COPY || ui.page == PG_INITALL ? (fm1_ms & 256u) != 0u
+                              : sq.run && (sq.done - 1u - sq.base) % 24u < 12u);      /* ai_comment: on the beat */
+    fm1_led_key(BTN_REC, sq.rec);
+#else
     fm1_led_key(BTN_PLAY, (ui.page == PG_WRITE || ui.page == PG_COPY || ui.page == PG_INITALL) && (fm1_ms & 256u));
+#endif
     fm1_led_key(BTN_OCT_DOWN, sys.oct < 0 || compare);
     fm1_led_key(BTN_OCT_UP, sys.oct > 0 || compare);
 }
@@ -1040,6 +1196,9 @@ static void ui_poll(void)
         if (up >> k & 1u) {
             if (local_on) note_off(sys.rx_ch, ui.held_note[k], 1);
             midi_send(0x80u | sys.tx_ch, ui.held_note[k], 64);
+#if VZ_SEQ
+            seq_input(0, ui.held_note[k], 0);
+#endif
         }
         if (down >> k & 1u) {
             int32_t note = base + (int32_t)k;
@@ -1048,6 +1207,9 @@ static void ui_poll(void)
             if (ui.page == PG_INITALL) continue;
             if (local_on) note_on(sys.rx_ch, (uint32_t)note, sys.vel, 1);
             midi_send(0x90u | sys.tx_ch, (uint32_t)note, sys.vel);
+#if VZ_SEQ
+            seq_input(1, (uint32_t)note, sys.vel);
+#endif
         }
     }
 
@@ -1059,6 +1221,9 @@ static void ui_poll(void)
             bank_factory(BANK_INT); bank_factory(BANK_CARD); sys_defaults();
             dirty_int = dirty_card = dirty_sys = 1; t_dirty = fm1_ms;
             enter_mode(MODE_NORMAL);
+#if VZ_SEQ
+            clock_stop(); seq_release(); seq_defaults(); sq.next = 0; sq.rec = 0; seq_apply(); seq_changed();
+#endif
             ui.page = PG_PLAY;
             ui_message("INITIALIZE OK!", 1500);
         } else if (b & (1u << BTN_REC)) ui.page = PG_PLAY;
@@ -1085,7 +1250,11 @@ static void ui_poll(void)
 
     /* the MODE key, PLAY, the menus */
     if (b & (1u << BTN_SEL)) { enter_mode((sys.mode + 1u) & 3u); ui.page = PG_PLAY; }
+#if VZ_SEQ
+    if (b & (1u << BTN_HOME)) ui.page = ui.page == PG_PLAY ? PG_SEQ : PG_PLAY;   /* ai_comment: again: the sequencer */
+#else
     if (b & (1u << BTN_HOME)) ui.page = PG_PLAY;
+#endif
     for (k = 1; k <= 3u; k++) {
         static const uint32_t MB[4] = {0, BTN_EDIT, BTN_FX, BTN_GLO};
         if (b & (1u << MB[k])) {
@@ -1102,9 +1271,22 @@ static void ui_poll(void)
         }
     }
     if (b & (1u << BTN_ENV)) ui.graphic ^= 1u;
+#if VZ_SEQ
+    if (ui.page != PG_SEQ) ui.seq_clear = 0, sq.erase = 0;
+#endif
 
     switch (ui.page) {
+#if VZ_SEQ
+    case PG_SEQ:
+        if (ui.seq_clear) seq_ui(b);            /* ai_comment: YES / NO answer the question, not the transport */
+        else { seq_transport(b); seq_ui(b); }
+        break;
+#endif
     case PG_PLAY:
+#if VZ_SEQ
+        seq_transport(b);
+        if (ui.page == PG_SEQ) break;
+#endif
         if (b & (1u << BTN_ARP)) play_select(BANK_INT, 0);
         if (b & (1u << BTN_SEQ)) play_select(BANK_CARD, 0);
         if ((e = fm1_enc_take(ENC_PRESETS)) != 0)
@@ -1266,6 +1448,9 @@ static void ui_poll(void)
     if (ui.page == PG_PLAY && sys.mode != MODE_MULTI) { (void)fm1_enc_take(ENC_KNOB1); (void)fm1_enc_take(ENC_KNOB2); (void)fm1_enc_take(ENC_KNOB3); (void)fm1_enc_take(ENC_KNOB4); }
     if (ui.page == PG_PLAY && sys.mode != MODE_COMBI) (void)fm1_enc_take(ENC_ALGORITHM);
     if (ui.page == PG_PLAY && sys.mode == MODE_NORMAL) (void)fm1_enc_take(ENC_SELECT);
+#if VZ_SEQ
+    sq.entry_ok = ui.page == PG_SEQ && !ui.seq_clear;
+#endif
     leds();
 }
 
@@ -1273,5 +1458,12 @@ static void ui_draw(void)
 {
     uint32_t msg = fm1_ms < ui_flash_until;
     if (msg != ui.msg_drawn) { ui.msg_drawn = msg; ui.dirty = 1; }
+#if VZ_SEQ
+    if (sq.redraw && ui.page == PG_SEQ && !ui.seq_clear && !msg) {
+        static uint8_t shown_run, shown_pat;     /* ai_comment: the lines above the grid changed too */
+        if (shown_run != sq.run || shown_pat != seqs.pat) { shown_run = sq.run; shown_pat = seqs.pat; ui.dirty = 1; }
+        if (!ui.dirty) draw_seq_grid();
+    }
+#endif
     if (ui.dirty) ui_draw_now();
 }

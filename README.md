@@ -12,6 +12,8 @@ VZ voice and operation dumps load as they are.
   crossfade, delay trigger), OPERATION MEMORY, MULTI CHANNEL (8 areas).
 * **The menus:** MENU 1 00-18, MENU 2 00-18, MENU 3 00-07, with the graphic display, COPY / INITIALIZE,
   COMPARE/RECALL, WRITE, memory protect, SYSTEM ALL INITIALIZE.
+* **Sequencer (FM-1 only, not on the VZ-1):** 8 patterns of 64 steps, chords, step entry and live record, its own
+  tempo or a MIDI clock ([docs/PANEL.md](docs/PANEL.md#the-sequencer-fm-1-only)).
 * **MIDI:** USB and the TRS jack; notes, program change (0-127 / 0-63), pitch bend, after touch, wheels and foot
   VR by controller, sustain, portamento, volume, local control; voice, operation and memory dumps in and out.
 
@@ -22,6 +24,7 @@ How the FM-1's buttons stand in for the VZ-1's: **[docs/PANEL.md](docs/PANEL.md)
 firmware/src/vz1.c         the app: modes, parts, note handling, MIDI, saving
 firmware/src/vz_engine.h   the iPD engine (integer only: the chip has no FPU)
 firmware/src/vz_ui.h       the panel: MENU 1/2/3, the LCD, graphic editing, WRITE / COPY
+firmware/src/vz_seq.h      the FM-1's step sequencer
 firmware/src/vz_store.h    memories and system settings in flash
 firmware/src/vz_sysex.h    Casio's System Exclusive
 tools/gen_vz_tables.py     waves, pitch, rates, curves -> firmware/gen/vz_tables.h

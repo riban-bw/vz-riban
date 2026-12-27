@@ -8,6 +8,9 @@ below whose heading is the version. Identity: FM-1_95Y for release 0.Y. Dinghy's
 
 ## Unreleased
 
+- A step sequencer on the FM-1: 8 saved patterns of up to 64 steps and 8 notes a step, step entry, live record, MIDI
+  clock sync. PLAY / REC in PLAY mode, HOME again for its page (docs/PANEL.md). Not in the SMK-37, FM1VST or LV2
+  builds.
 - An envelope edited while a note sounds now follows the new shape. Before, a note held at its sustain or at the
   end kept the old level until it ended (and an envelope whose end is not 0 holds it for ever, released or not), so
   setting the end to 0 did not silence it. Now it moves from where it is to the new level at the step's rate, or on

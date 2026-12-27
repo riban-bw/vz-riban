@@ -1,0 +1,24 @@
+# ai_comment: the sequencer's page: step entry (REC), a chord, a tie, a rest, playback, clear
+# ai_comment: (buttons: 8 HOME, 9 SAVE, 10 ARP, 11 SEQ, 12 PLAY, 13 REC)
+300 btn 13
+500 keys 0x880
+600 keys 0
+700 btn 10
+900 btn 11
+1100 keys 0x4000
+1200 keys 0
+1300 keys 0x800
+1400 keys 0
+1500 shot
+1600 btn 13
+1700 btn 12
+2150 shot
+2500 enc 3 4
+2700 shot
+3000 btn 9
+3200 shot
+3300 btn 13
+3500 btn 8
+3700 shot
+4000 btn 12
+4200 end

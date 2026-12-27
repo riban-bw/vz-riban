@@ -16,8 +16,8 @@ The FM-1 has other buttons than the VZ-1, so each VZ-1 key has a place:
 | **SAVE** | WRITE | PLAY: write the voice / operation; in a menu: COPY / INITIALIZE of that function |
 | **ARP** | INTERNAL, SUSTAIN | PLAY and WRITE: the INTERNAL memory; in an envelope: the SUSTAIN point on the cursor's step |
 | **SEQ** | CARD, END | PLAY and WRITE: the CARD memory; in an envelope: the END point on the cursor's step |
-| **PLAY** | YES | execute, or a switch ON |
-| **REC** | NO | cancel, or a switch OFF |
+| **PLAY** | YES | execute, or a switch ON; in PLAY: the sequencer's start / stop |
+| **REC** | NO | cancel, or a switch OFF; in PLAY: the sequencer's record |
 | **OCT- / OCT+** | | the keyboard's octave (−2..+3) |
 | **OCT- and OCT+ together** | COMPARE/RECALL | play the voice as it was before editing; again: back to the edit |
 | **ALGORITHM** | MENU + function number | the function (skips those the mode does not have); COMBINATION play: KEY ASSIGN |
@@ -51,6 +51,39 @@ the 8 modules (lit: on; the one being edited inverted) and what the knobs do on 
 * **OPERATION MEMORY** – plays the operations stored in the memories; MENU 2-00 names one, WRITE stores it.
 * **MULTI CHANNEL** – 8 areas, each a voice on its own MIDI channel with a share of the 16 voices (POLY; areas 1-4
   and 5-8 share 8 each) and a level: the VZ-1 as a multitimbral sound module.
+
+## The sequencer (FM-1 only)
+
+Not a VZ-1 function: VZ-riban's own step sequencer. 8 patterns, each up to 64 steps of up to 8 notes.
+
+In PLAY, **PLAY** starts and stops it and **REC** arms recording; it keeps running while you use the menus (there
+PLAY and REC are YES and NO as usual). **HOME** pressed again in PLAY opens the sequencer's page; once more goes back.
+
+| on the sequencer's page | |
+| --- | --- |
+| **PLAY** / **REC** | start, stop / arm, disarm |
+| **PRESETS** | the pattern 1..8 (while playing: from the end of the loop) |
+| **SELECT** | the step shown, and where step entry writes |
+| **KNOB 1** | tempo, 40..240 BPM (all patterns) |
+| **KNOB 2** | length, 1..64 steps |
+| **KNOB 3** | step: 1/4, 1/8, 1/8T, 1/16, 1/16T, 1/32 |
+| **KNOB 4** | gate: how much of its last step a note lasts, 10..100 % |
+| **ALGORITHM** | SYNC: AUTO (right) follows a MIDI clock, INTERNAL (left) ignores it |
+| **SAVE** | clear the pattern (YES / NO) |
+
+* **Step entry** (stopped, REC armed): play a note or chord; when you let go, it moves to the next step. What you
+  play replaces what the step held. **ARP** ties the notes before it over one more step, **SEQ** is a rest.
+* **Live record** (playing, REC armed): what you play, on the keys or over MIDI on the RECEIVE channel, is added at
+  the nearest step, as long as you hold it (in whole steps). Hold **SEQ** to erase the steps as they pass. STOP
+  disarms REC.
+
+The sequencer plays as the keys do: the mode's KEY ASSIGN, KEY TRANSPOSE, LOCAL CONTROL, and in MULTI CHANNEL all
+areas together. Its notes also go out on the SEND channel. With SYNC AUTO, MIDI START / STOP run it (START always
+from the top); it sends no clock of its own. In the grid a filled box is a step with notes, a bar a tie.
+
+The patterns are saved when the sequencer is stopped, REC is off and nothing sounds: **disarm REC and stop before
+you switch off**. While a pattern with notes plays, or while recording, other changes (WRITE, settings) also wait
+for STOP to be saved.
 
 ## MENU 1 – the voice (NORMAL, COMBINATION)
 

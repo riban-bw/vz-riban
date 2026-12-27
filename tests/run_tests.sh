@@ -23,6 +23,8 @@ run "VZ-riban engine: pitch (A4 = 442), fixed pitch, envelopes, lines, EXT PHASE
 mkdir -p "$OUT/wav"
 $VZ -o "$OUT/vz_render_test" tests/vz_render_test.c
 run "VZ-riban presets: all 64 render (build/host/wav)" "$OUT/vz_render_test" 0 64 "$OUT/wav"
+$VZ -DDINGHY_HOST -Ifirmware/hal -o "$OUT/vz_seq_test" tests/vz_seq_test.c   # ai_comment: (the whole app)
+run "VZ-riban sequencer: step entry, playback, live record, erase, patterns, flash, MIDI clock" "$OUT/vz_seq_test"
 run "VZ-riban panel: MENU 1/2/3, graphic display, modes, WRITE, a bank by SysEx" sh tests/run_host.sh tests/scripts/vz1.txt
 if [ -f build/VZ-riban.fm1core ]; then      # (tools/build_fm1core.sh; its FM1VST checkout gives fm1core.h)
     API=$(ls -d build/fm1core/core-api 2>/dev/null || true)

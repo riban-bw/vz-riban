@@ -16,6 +16,8 @@
  *   OCT- + OCT+ together = COMPARE/RECALL; ALGORITHM = the function number, SELECT = the cursor,
  *   KNOB 1 = VALUE, KNOB 2 = MODULE / patch / area, KNOB 3 = step, KNOB 4 = VALUE x 10, PRESETS = bank and number.
  *
+ * ai_comment: PLAY / REC in play start the step sequencer and arm it; HOME in play opens its page (vz_seq.h).
+ *
  * Integers only, no 64-bit division (the chip has no FPU and no libgcc): docs/RULES.md. */
 #include <stdint.h>
 #define APP_NAME "VZ-riban"
@@ -27,6 +29,17 @@ static uint32_t sx_room(void);
 #define SYSEX_HOOK(b, src) sx_hook((b), (src))
 #define SYSEX_ROOM() sx_room()
 #define LCD_MIRROR 1
+/* ai_comment: the step sequencer (vz_seq.h): the FM-1 firmware only, not the SMK-37 or the FM1VST core */
+#if !defined(DINGHY_CORE) && !(defined(BOARD_SMK37) && BOARD_SMK37)
+#define VZ_SEQ 1
+#else
+#define VZ_SEQ 0
+#endif
+#if VZ_SEQ
+#include <stdint.h>
+static void clock_rt(uint32_t st);
+#define MIDI_RT_HOOK(st) clock_rt(st)           /* ai_comment: MIDI clock and transport as they arrive: kit_clock.h */
+#endif
 #include "platform.c"
 #ifdef DINGHY_HOST
 #include <string.h>
@@ -41,6 +54,12 @@ void *memset(void *d, int c, unsigned n);
 #include "vz_store.h"
 #include "vz_sysex.h"
 #include "kit_mirror.h"
+#if VZ_SEQ
+static void seq_tick_isr(uint32_t tick);
+#define CLOCK_TICK(tick, ofs) ((void)(ofs), seq_tick_isr(tick))
+#include "kit_clock.h"
+static void seq_input(uint32_t on, uint32_t note, uint32_t vel);
+#endif
 
 enum { MODE_NORMAL, MODE_COMBI, MODE_OPMEM, MODE_MULTI };
 static const char *const MODE_NAME[4] = {"NORMAL", "COMBINATION", "OPERATION MEMORY", "MULTI CHANNEL"};
@@ -331,7 +350,7 @@ static struct { uint32_t due; uint8_t part, key, note, vel, used; } dly[NDELAY];
 static void note_on(uint32_t ch, uint32_t key, uint32_t vel, int panel)
 {
     uint32_t k;
-    int32_t n = (int32_t)key + sys.transpose;
+    int32_t n = (int32_t)(key & 127u) + sys.transpose;    /* ai_comment: (bit 7: the sequencer's) */
     if (n < 0 || n > 127) return;
     for (k = 0; k < nparts; k++) {
         const uint8_t *fx = pc[k].fx;
@@ -381,7 +400,7 @@ static void note_off(uint32_t ch, uint32_t key, int panel)
             if (!v->active || v->part != k || !v->held || v->key != key) continue;
             if ((pc[k].fx[1] & 0x08u) && w) {   /* SOLO: back to the key still held last */
                 uint32_t back = pc[k].stack[w - 1u];
-                int32_t n = (int32_t)back + sys.transpose;
+                int32_t n = (int32_t)(back & 127u) + sys.transpose;
                 uint32_t pt = porta_time(k);
                 v->key = (uint8_t)back;
                 v->note = (uint8_t)(n < 0 ? 0 : n > 127 ? 127 : n);
@@ -428,6 +447,10 @@ static int32_t fx_porta_rate(uint32_t k, int32_t dist, uint32_t t)
     return dist / (int32_t)blocks ? dist / (int32_t)blocks : 1;
 }
 
+#if VZ_SEQ
+#include "vz_seq.h"
+#endif
+
 /* ---- MIDI in */
 static void prog_change(uint32_t ch, uint32_t n)
 {
@@ -455,6 +478,10 @@ static void prog_change(uint32_t ch, uint32_t n)
 static void midi_msg(uint32_t st, uint32_t d1, uint32_t d2)
 {
     uint32_t ch = st & 15u;
+#if VZ_SEQ
+    if (ch == sys.rx_ch && ((st & 0xF0u) == 0x90u || (st & 0xF0u) == 0x80u))     /* ai_comment: record MIDI too */
+        seq_input((st & 0xF0u) == 0x90u && d2, d1, d2);
+#endif
     switch (st & 0xF0u) {
     case 0x90: if (d2) { note_on(ch, d1, d2, 0); break; } /* fall through */
     case 0x80: note_off(ch, d1, 0); break;
@@ -543,6 +570,9 @@ static void sx_wire(const uint8_t *p, uint32_t n)
 static void app_audio(int32_t *out, uint32_t n)
 {
     uint32_t i;
+#if VZ_SEQ
+    clock_audio(n);                             /* ai_comment: the sequencer's ticks */
+#endif
     vz_render(out, n);
     for (i = 0; i < 2u * n; i++) {              /* a soft knee above -6 dBFS: 16 notes of 8 modules stay musical */
         int32_t x = out[i], a = x < 0 ? -x : x;
@@ -557,6 +587,9 @@ static void app_idle(void)
     idle_ok = 0;                                /* (never inside itself) */
     midi_in();
     sx_poll();
+#if VZ_SEQ
+    seq_poll();                                 /* ai_comment: steps keep time through a redraw */
+#endif
     idle_ok = 1;
 }
 #ifdef DINGHY_HOST
@@ -573,7 +606,13 @@ static int quiet(void)
 static void save_poll(void)                     /* 2 s after the last change, while nothing sounds: an erase stalls
                                                    the sound for ~50 ms a sector */
 {
+#if VZ_SEQ
+    if (seq_busy()) return;                     /* ai_comment: an erase would stall the beat */
+    if (!(dirty_int | dirty_card | dirty_sys | (dirty_seq && !clk_run && !sq.rec)) || !quiet() || fm1_ms - t_dirty < 2000u) return;
+    if (dirty_seq && !clk_run && !sq.rec) seq_save();   /* ai_comment: 4 sectors: not while keys are being entered */
+#else
     if (!(dirty_int | dirty_card | dirty_sys) || !quiet() || fm1_ms - t_dirty < 2000u) return;
+#endif
     if (dirty_sys) { sys_check(); settings_save(&sys, sizeof sys); dirty_sys = 0; }
     if (dirty_int) { bank_save(BANK_INT); dirty_int = 0; }
     if (dirty_card) { bank_save(BANK_CARD); dirty_card = 0; }
@@ -593,12 +632,18 @@ static void app_main(void)
     for (k = 0; k < 8u; k++) work_take(k, BANK_INT, k);
     perf_setup();
     if (sys.mode == MODE_NORMAL) normal_select(sys.sel_bank, sys.sel_voice);
+#if VZ_SEQ
+    seq_load();
+#endif
     ui_init(init_all);
     for (;;) {
         if (mirror_poll()) ui_redraw_all();
         platform_poll();
         sx_poll();
         midi_in();
+#if VZ_SEQ
+        seq_poll();
+#endif
         delay_poll();
         for (k = 0; k < nparts; k++) if (pc[k].on) part_update(k);
         ui_poll();
