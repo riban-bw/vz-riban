@@ -36,13 +36,69 @@ lv2/                       VZ-riban as an LV2 instrument, with DPF (make -C lv2 
 
 ## Hear it, build it
 
+To try it on your computer, with no FM-1 and no JieLi tools:
+
 ```sh
-tests/run_host.sh tests/scripts/vz1.txt    # on this computer: build/host/vz1.wav and the screens as PNG
+tests/run_host.sh tests/scripts/vz1.txt    # build/host/vz1.wav and the screens as PNG
 VZ_ONLY=1 sh tests/run_tests.sh            # the engine, all 64 presets rendered, the panel, a bank by SysEx
-tools/get_toolchain.sh                     # JieLi's toolchain (Linux x86-64; on macOS the build uses Docker)
-./build.sh                                 # -> build/vz-riban.fwsc
+```
+
+### Build the firmware
+
+You need Python 3 with Pillow, git, curl, JieLi's compiler (the toolchain) and JieLi's AC79 SDK. The compiler runs
+only on x86-64; how it is run depends on your computer.
+
+**1. Get the toolchain and the SDK** (all systems, once):
+
+```sh
+tools/get_toolchain.sh                     # to ~/.jieli/toolchain
+git clone --depth 1 --branch AC79NN_SDK_V1.2.1_2023-12-13 \
+    https://gitee.com/Jieli-Tech/fw-AC79_AIoT_SDK.git ~/fw-AC79_AIoT_SDK
+```
+
+If you keep them elsewhere, set `JIELI_TOOLCHAIN` and `AC79_SDK`.
+
+**2. Build**, using the section for your computer. All of them write `build/vz-riban.fwsc`.
+
+**Linux, x86-64:**
+
+```sh
+./build.sh
+```
+
+**macOS:** install Docker, start it, then run `./build.sh`. It runs the compiler in a `linux/amd64` container.
+
+**ChromeOS (Crostini) on ARM64:** Docker cannot run x86-64 programs here (`exec format error`, and `binfmt_misc`
+cannot be mounted), so use QEMU directly. Set up once, on Debian:
+
+```sh
+sudo dpkg --add-architecture amd64
+sudo apt update
+sudo apt install qemu-user-static libc6:amd64 libstdc++6:amd64 zlib1g:amd64 python3-pil
+```
+
+Then build with this instead of `./build.sh`:
+
+```sh
+sh tools/build_qemu.sh
+```
+
+**Other ARM64 Linux** (not tried): `tools/build_qemu.sh` as above should work. Or use `./build.sh` with Docker, after
+enabling x86-64 emulation (needed again after a restart):
+
+```sh
+docker run --privileged --rm tonistiigi/binfmt --install amd64
+```
+
+### Install it
+
+```sh
+pip3 install mido python-rtmidi            # once
 python3 tools/fm1_install.py build/vz-riban.fwsc
 ```
+
+This needs the FM-1's USB MIDI port. Crostini does not pass MIDI devices through to Linux, so it cannot be done from
+there.
 
 **On Zynthian (or in FM1VST):** `tools/build_fm1core.sh` builds `build/VZ-riban.fm1core`, a core module (ABI 6)
 for FM1Player, the Zynthian FM-1 instrument: [docs/FM1CORE.md](docs/FM1CORE.md).
@@ -57,8 +113,7 @@ fetches DPF itself: [lv2/README.md](lv2/README.md).
 **Edit voices on a computer:** [VZ Editor](https://github.com/riban-bw/vz-editor), a VZ-1 voice and operation editor
 in one web page, over MIDI SysEx. [Open it online](https://riban-bw.github.io/vz-editor/) in Chrome, Edge or Opera.
 
-The device build needs the JieLi toolchain and the AC79 SDK (tag `AC79NN_SDK_V1.2.1_2023-12-13`) as
-[docs/DINGHY.md](docs/DINGHY.md) describes. If a build will not start, hold **OCT-** while switching on: the USB
+If an installed build will not start, hold **OCT-** while switching on: the USB
 rescue, from which any firmware can be installed again. Installing firmware is at your own risk.
 
 Built on [Dinghy](docs/DINGHY.md) (zvenson), Felucca (Leo Kuroshita, Hügelton Instruments) and their platform;
