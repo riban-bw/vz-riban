@@ -92,13 +92,24 @@ docker run --privileged --rm tonistiigi/binfmt --install amd64
 
 ### Install it
 
+**From a browser, with [M-Flasher for the web](https://jvitkauskas.github.io/m-apps/flasher/web/).** This works on an
+FM-1 with [m-bootloader](https://github.com/jvitkauskas/m-bootloader), including from a Chromebook. The web version
+is an experimental beta and needs a browser with Web MIDI, such as Chrome.
+
+1. Hold **PLAY** while switching the FM-1 on, and choose **MIDI MODE** in the recovery menu.
+2. Connect it by USB, open the page in Chrome and allow MIDI access.
+3. Choose `build/vz-riban.fwsc` and install. Keep the tab in front, and wait until the FM-1 has finished too.
+
+On a Chromebook, close Linux apps that may be using the FM-1. The built file is under **Linux files** in the Files app.
+
+**From the command line**, on a system that sees the FM-1's USB MIDI port:
+
 ```sh
 pip3 install mido python-rtmidi            # once
 python3 tools/fm1_install.py build/vz-riban.fwsc
 ```
 
-This needs the FM-1's USB MIDI port. Crostini does not pass MIDI devices through to Linux, so it cannot be done from
-there.
+Crostini does not pass MIDI devices through to Linux, so use the browser there.
 
 **On Zynthian (or in FM1VST):** `tools/build_fm1core.sh` builds `build/VZ-riban.fm1core`, a core module (ABI 6)
 for FM1Player, the Zynthian FM-1 instrument: [docs/FM1CORE.md](docs/FM1CORE.md).
@@ -121,4 +132,3 @@ GPL-3.0-only. See [LICENSING.md](LICENSING.md).
 
 Casio, VZ-1, VZ-8 and VZ-10 are registered trademarks of Casio Electronics Co Ltd.
 VZ-riban is an independent synthesizer compatible with them, not a Casio product and not made or endorsed by Casio.
-
